@@ -2073,7 +2073,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v134";
+const LOCAL=!!window.__LOCAL;const APPV="v135";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2108,7 +2108,7 @@ function fotosHtml(it,i,only){
       return`<div class="fslot${s.id?" has":""}">${s.id?`<button type="button" class="fimg" data-fshot="${gr.k}" data-j="${j}" aria-label="Ver foto ${j+1}"><img src="${esc(fotoMini(s.id))}" alt="" loading="lazy" decoding="async">${stampHtml(s,lugarDe(i,gr.k,s),fechaIt(i))}<span class="num">${j+1}</span>${busy?`<span class="busy">Subiendo…</span>`:""}</button>`:vacia}
       ${s.id&&(!s.raw||s.pegada)&&!readOnly&&assets?`<button type="button" class="fstog off" data-frest="${gr.k}" data-j="${j}" title="Borra el estampe que trae la foto y le pone el de la app con los datos del punto">↻ Re‑estampar</button>`:""}
       ${s.id&&s.raw&&!readOnly?`<button type="button" class="fstog${s.noStamp?" off":""}" data-fstog="${gr.k}" data-j="${j}" aria-pressed="${!s.noStamp}" title="Activar o quitar el estampado de esta foto">${s.noStamp?"Sin estampe":"Estampe ✓"}</button>`:""}
-      ${s.id&&s.raw&&!s.noStamp&&conLugarFoto(it)?(l=>`<button type="button" class="flug${l==="patio"?" pat":""}" data-flug="${gr.k}" data-j="${j}" title="Lugar del estampe de esta foto (coordenadas de campo o de patio). Toca para cambiarlo"${readOnly?" disabled":""}>📍 ${l==="patio"?"Patio":"Campo"}</button>`)(lugarDe(i,gr.k,s)):""}
+      ${s.id&&s.raw&&!s.noStamp&&!(s.cam&&s.gps)&&conLugarFoto(it)?(l=>`<button type="button" class="flug${l==="patio"?" pat":""}" data-flug="${gr.k}" data-j="${j}" title="Lugar del estampe de esta foto (coordenadas de campo o de patio). Toca para cambiarlo"${readOnly?" disabled":""}>📍 ${l==="patio"?"Patio":"Campo"}</button>`)(lugarDe(i,gr.k,s)):""}
       ${s.id&&s.raw&&!s.noStamp?`<label class="ffecha${s.fi?" propia":""}" title="Fecha que sale en el estampe de esta foto"><span>Fecha</span><input type="date" data-ffecha="${gr.k}" data-j="${j}" value="${esc(s.fi||fechaIt(i)||"")}"${readOnly?" disabled":""}></label>`:""}
       <input class="field fcap" data-fcap="${gr.k}" data-j="${j}"${gr.byCap?` data-bycap="1"`:""} list="fcapSug" value="${esc(gr.byCap?(s.desc??s.cap):s.cap)}" placeholder="Descripción (toca para ver sugerencias)" aria-label="Descripción foto ${j+1}"${readOnly?" disabled":""}>${medidaHtml(it,i,s.desc||s.cap,j,gr.k)}</div>`}).join("")}</div>${gr.nota?`<p class="note">${esc(gr.nota)}</p>`:""}
     ${can&&!gr.fixed?`<button class="btn small ghost" type="button" data-fadd="${gr.k}">+ Agregar foto</button>`:""}</div>`}).join("")+(assets||readOnly?"":`<p class="note">Para tomar fotos necesitas permiso de edición en esta página.</p>`);
@@ -2135,7 +2135,7 @@ let ultimaUbic=null;
 function ubicacion(){return new Promise(ok=>{
   if(!navigator.geolocation)return ok(null);
   let done=false;const fin=v=>{if(!done){done=true;ok(v)}};setTimeout(()=>fin(ultimaUbic),7000);
-  try{navigator.geolocation.getCurrentPosition(p=>{ultimaUbic={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};fin(ultimaUbic)},()=>fin(ultimaUbic),{enableHighAccuracy:true,timeout:6500,maximumAge:120000})}catch(e){fin(ultimaUbic)}})}
+  try{navigator.geolocation.getCurrentPosition(p=>{ultimaUbic={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,ts:Date.now()};fin(ultimaUbic)},()=>fin(ultimaUbic),{enableHighAccuracy:true,timeout:6500,maximumAge:120000})}catch(e){fin(ultimaUbic)}})}
 const gms=(v,pos,neg)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d)*60-m)*60;return`${d}°${String(m).padStart(2,"0")}'${s.toFixed(1).padStart(4,"0")}" ${v>=0?pos:neg}`};
 // coordenadas escritas a mano: "5.9721, -74.5875" o con N/S/E/W
 function parseCoord(v){v=String(v||"").trim();if(!v)return null;
@@ -2183,7 +2183,7 @@ function stampFor(f,lugar,pt,fi){
   const cC=pt?pt.coord:$("iCoord").value,cP=pt?pt.coordPatio:$("iCoordPatio").value;
   // punto en patio: todas las fotos llevan la coordenada de patio (menos la foto de ubicación en campo)
   if(lugar!=="ubiC"&&(pt?pt.lugar:$("iLugar")?.value)==="Patio")lugar="patio";
-  const u=(lugar==="patio"?parseCoord(cP)||parseCoord(cC):parseCoord(cC)||parseCoord(cP))||f.gps;
+  const u=(f.cam&&f.gps)||(lugar==="patio"?parseCoord(cP)||parseCoord(cC):parseCoord(cC)||parseCoord(cP))||f.gps;
   return[`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`,
     [sis,lin?lin+(dia?` ${dia}"`:""):(dia?`${dia}"`:"")].filter(Boolean).join(" · "),
     pk?"PK "+pk:"",
@@ -2358,9 +2358,9 @@ function estampar(g,W,H,lines){
 }
 const fileIn=document.createElement("input");fileIn.type="file";fileIn.accept="image/*";fileIn.hidden=true;document.body.appendChild(fileIn);
 let fotoTarget=null;
-function pedirFoto(i,k,j,modo){if(!assets||readOnly)return;fotoTarget={i,k,j};fileIn.value="";
+function pedirFoto(i,k,j,modo){if(!assets||readOnly)return;fotoTarget={i,k,j,modo};fileIn.value="";if(modo!=="gal")ubicacion();
   if(modo==="cam")fileIn.setAttribute("capture","environment");else fileIn.removeAttribute("capture");fileIn.click()}
-fileIn.addEventListener("change",()=>{const f=fileIn.files?.[0], t=fotoTarget; if(f&&t)subirFoto(t,f)});
+fileIn.addEventListener("change",()=>{const f=fileIn.files?.[0], t=fotoTarget; if(f&&t)subirFoto(t,f,null,t.modo==="cam"||(t.modo!=="gal"&&Math.abs(Date.now()-(f.lastModified||0))<18e4))}); // sin modo (casilla vacía): si la foto es de este momento, viene de la cámara
 // fecha propia de cada foto (corrige el estampe cuando la foto es de otro día)
 document.addEventListener("change",e=>{const t=e.target.closest?.("[data-ligh]");if(!t||readOnly)return;const i=+t.dataset.ligh,it=formItems[i];if(!it)return;
   it.repPropio=!t.checked;if(t.checked){const h0=formItems.find(y=>y.act==="0H"&&y.reparacion?.tipo);if(h0){it.reparacion=JSON.parse(JSON.stringify(h0.reparacion));Object.entries(h0.soldadores||{}).forEach(([k,v])=>{if(!String(it.soldadores?.[k]||"").trim())(it.soldadores??={})[k]=v})}
@@ -2378,15 +2378,19 @@ async function pegarFoto(i,k,j){if(!assets||readOnly)return;
     toast(bl.length>slots.length?`Se pegaron ${slots.length} de ${bl.length} imágenes (no hay más casillas libres).`:`${slots.length===1?"Foto pegada":slots.length+" fotos pegadas"}. Si trae un estampe malo usa ↻ Re‑estampar; si no trae, activa el estampe.`)};
   try{if(navigator.clipboard?.read){const out=[];for(const c of await navigator.clipboard.read()){const ty=c.types.find(x=>x.startsWith("image/"));if(ty)out.push(await c.getType(ty));else if(c.types.includes("text/html")){const h=await (await c.getType("text/html")).text();for(const m of h.matchAll(/src="(data:image\/[^"]+)"/g))out.push(await (await fetch(m[1])).blob())}}if(out.length){await go(out);return}}}catch(e){}
   pegarCb=null;pegarMulti=go;$("pasteT").textContent="Pegar foto";$("pasteZone").innerHTML="Toque aquí y pegue (mantenga presionado → Pegar, o Ctrl+V)";$("pastep").hidden=false;setTimeout(()=>$("pasteZone").focus(),50)}
-async function subirFoto(t,f,extra){const key=`${t.i}|${t.k}|${t.j}`;
+async function subirFoto(t,f,extra,deCam){const key=`${t.i}|${t.k}|${t.j}`;
   subiendo.add(key);refreshFotos(t.i);
   try{
     const meta=await fotoMeta(f,t.k==="UBP"?"iCoordPatio":t.k==="UBC"?"iCoord":null);
+    // tomada con la cámara desde la app: lleva la coordenada GPS del teléfono en ese momento (o la que guardó la cámara)
+    let camGps=null;if(deCam){const u=await ubicacion();camGps=u&&Date.now()-(u.ts||0)<6e5?{lat:+u.lat.toFixed(6),lon:+u.lon.toFixed(6)}:meta.gps;
+      if(camGps){meta.gps=camGps;const campo=t.k==="UBP"?"iCoordPatio":t.k==="UBC"?"iCoord":null;if(campo){$(campo).value=`${camGps.lat.toFixed(6)}, ${camGps.lon.toFixed(6)}`;scheduleDraft();setTimeout(refreshAllFotos,0)}}
+      else toast("La foto no trae GPS: activa la ubicación del teléfono. Por ahora sale con la coordenada del punto.")}
     const blob=await achicar(f);
     let r;try{r=await assets.upload(blob,{type:"image/jpeg"})}catch(e){if(e?.code==="store_unavailable"){await new Promise(z=>setTimeout(z,1500));r=await assets.upload(blob,{type:"image/jpeg"})}else throw e}
     const prev=fotoSlots(own(t.i),fotoGrupos(own(t.i)).find(g=>g.k===t.k)||{k:t.k,caps:[]})[t.j]?.id;
     if(prev)fotosQuitadas.add(prev);
-    setFoto(t.i,t.k,t.j,{id:r.id,raw:1,t:meta.t,gps:meta.gps,...(t.k==="ZSI"||t.k==="PAUTI"||t.k==="PAUTX"||t.k==="SCI"?{noStamp:true}:{}),pegada:0,fi:"",...(t.i==="P"&&meta.exif&&(d=>d!==fechaIt("P")?{fi:d}:{})(new Date(meta.t).toLocaleDateString("sv"))||{}),...(extra||{})});scheduleDraft();
+    setFoto(t.i,t.k,t.j,{id:r.id,raw:1,t:meta.t,gps:meta.gps,cam:camGps?1:0,...(t.k==="ZSI"||t.k==="PAUTI"||t.k==="PAUTX"||t.k==="SCI"?{noStamp:true}:{}),pegada:0,fi:"",...(t.i==="P"&&meta.exif&&(d=>d!==fechaIt("P")?{fi:d}:{})(new Date(meta.t).toLocaleDateString("sv"))||{}),...(extra||{})});scheduleDraft();
     {const cap=fotoSlots(own(t.i),fotoGrupos(own(t.i)).find(g=>g.k===t.k)||{k:t.k,caps:[]})[t.j]?.cap;const m=MEDIDA(cap,t.k,own(t.i));if(m&&t.i!=="P")leerMedida(blob,t.i,m)}
     // foto de ubicación sin GPS guardado: se leen las coordenadas impresas en la foto (p. ej. de Timestamp Camera)
     if((t.k==="UBC"||t.k==="UBP")&&!meta.gps){const campo=t.k==="UBP"?"iCoordPatio":"iCoord";
