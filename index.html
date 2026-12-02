@@ -406,6 +406,8 @@ fieldset,.items,.itcard,.itcard .f,.fgrp,.fotobox,.repslot,#repBox,#drawWrap,.dr
         <label class="f"><span class="label">Fecha</span><input class="field" type="date" id="iFecha" required></label>
         <label class="f"><span class="label">PK</span><input class="field mono" id="iPk" placeholder="125+709" autocomplete="off"></label>
         <label class="f"><span class="label">DR inicio de camisa (opcional)</span><input class="field mono" id="iDr" placeholder="Ej: 125712,35" autocomplete="off"></label>
+        <label class="f"><span class="label">Camisas en este informe</span><select class="field" id="iNCam"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <div class="f" id="camBox" style="grid-column:1/-1" hidden></div>
         <label class="f"><span class="label">Sistema</span><select class="field" id="iSistema"></select></label>
         <label class="f"><span class="label">Línea</span><select class="field" id="iLinea"></select></label>
         <label class="f" id="wLineaOtra" hidden><span class="label">Escribe la línea</span><input class="field" id="iLineaOtra" placeholder="Ej: PSS L16" autocomplete="off"></label>
@@ -1525,13 +1527,13 @@ function calcInsp(rep,diam,esp,tipoA){
 const conTec=a=>a==="0H"||a==="12H"||!!SOLD_ACTS[a];
 // la inspección de 12 h usa el mismo esquema (y por lo tanto los mismos nombres de soldaduras) que la de 0 h, salvo que se marque "esquema propio"
 const HORAS_LIG=["12H","6H","9H"];
-function repHoras(it,items){if(!it||!HORAS_LIG.includes(it.act)||it.repPropio)return it?.reparacion;const h0=(items||REP_PT?.items||[]).find(y=>y.act==="0H"&&y.reparacion?.tipo);
+function repHoras(it,items){if(!it||!HORAS_LIG.includes(it.act)||it.repPropio)return it?.reparacion;const h0=(items||REP_PT?.items||[]).find(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
   return h0&&(!it.reparacion?.tipo||it.reparacion.tipo===h0.reparacion.tipo)?h0.reparacion:it.reparacion}
 // observaciones de la actividad; en zona sana también el "Detalle" del esquema (ahí suelen escribirla)
 const obsIt=it=>{const a=[it?.observaciones,it?.act==="Zona sana"?it?.reparacion?.nota:""].map(x=>String(x||"").trim()).filter(Boolean);return a.length?" "+[...new Set(a)].join(" "):""};
 const ligarHoras=items=>items.map(x=>{const rp=repHoras(x,items);if(rp===x.reparacion)return x;const h0=items.find(y=>y.act==="0H"&&y.reparacion===rp);return{...x,reparacion:rp,soldadores:{...(h0?.soldadores||{}),...Object.fromEntries(Object.entries(x.soldadores||{}).filter(([,v])=>String(v||"").trim()))}}})
   // las indicaciones reportadas a 0 h siguen en la soldadura: si la inspección de 12 h (o 6/9 h) no trae indicaciones, salen las de 0 h
-  .map((x,_,arr)=>{if(!HORAS_LIG.includes(x.act)||(x.ind||[]).length)return x;const con=y=>y.act==="0H"&&(y.ind||[]).length;const h0=arr.find(y=>con(y)&&y.reparacion?.tipo===x.reparacion?.tipo)||arr.find(con);if(!h0)return x;
+  .map((x,_,arr)=>{if(!HORAS_LIG.includes(x.act)||(x.ind||[]).length)return x;const con=y=>y.act==="0H"&&(y.ind||[]).length&&(y.cam||1)===(x.cam||1);const h0=arr.find(y=>con(y)&&y.reparacion?.tipo===x.reparacion?.tipo)||arr.find(con);if(!h0)return x;
     const ts=x.tecnicas||[];const ind=h0.ind.filter(d=>!ts.length||!d.tec||ts.includes(d.tec)).map(d=>({...d}));return ind.length?{...x,ind,indDe0H:true}:x});
 // técnicas fijas (PT / MT a soldaduras) o permitidas (bajado: PAUT, PT, MT)
 function fixTec(it){const S=SOLD_ACTS[it?.act];if(!S)return;if(S.tec)it.tecnicas=[...S.tec];else{it.tecnicas=(it.tecnicas||[]).filter(t=>["PAUT","PT","MT"].includes(t));
@@ -2073,7 +2075,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v135";
+const LOCAL=!!window.__LOCAL;const APPV="v136";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2363,7 +2365,7 @@ function pedirFoto(i,k,j,modo){if(!assets||readOnly)return;fotoTarget={i,k,j,mod
 fileIn.addEventListener("change",()=>{const f=fileIn.files?.[0], t=fotoTarget; if(f&&t)subirFoto(t,f,null,t.modo==="cam"||(t.modo!=="gal"&&Math.abs(Date.now()-(f.lastModified||0))<18e4))}); // sin modo (casilla vacía): si la foto es de este momento, viene de la cámara
 // fecha propia de cada foto (corrige el estampe cuando la foto es de otro día)
 document.addEventListener("change",e=>{const t=e.target.closest?.("[data-ligh]");if(!t||readOnly)return;const i=+t.dataset.ligh,it=formItems[i];if(!it)return;
-  it.repPropio=!t.checked;if(t.checked){const h0=formItems.find(y=>y.act==="0H"&&y.reparacion?.tipo);if(h0){it.reparacion=JSON.parse(JSON.stringify(h0.reparacion));Object.entries(h0.soldadores||{}).forEach(([k,v])=>{if(!String(it.soldadores?.[k]||"").trim())(it.soldadores??={})[k]=v})}
+  it.repPropio=!t.checked;if(t.checked){const h0=formItems.find(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));if(h0){it.reparacion=JSON.parse(JSON.stringify(h0.reparacion));Object.entries(h0.soldadores||{}).forEach(([k,v])=>{if(!String(it.soldadores?.[k]||"").trim())(it.soldadores??={})[k]=v})}
     if(i===active)loadRep(it.reparacion);const c=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(it,i);refreshFotos(i);refreshSold(i);toast(`${it.act.replace("H"," h")}: usa el mismo esquema y nombres de soldaduras de 0 h`)}
   else toast(`${it.act.replace("H"," h")}: ahora tiene su propio esquema. Los nombres de soldaduras pueden quedar distintos a 0 h.`);scheduleDraft()});
 document.addEventListener("change",e=>{const t=e.target.closest?.("[data-ffecha]");if(!t||readOnly)return;const i=foOf(t),k=t.dataset.ffecha,j=+t.dataset.j;const fi=/^\d{4}-\d{2}-\d{2}$/.test(t.value)&&t.value!==fechaIt(i)?t.value:"";
@@ -2509,7 +2511,7 @@ function defaultRep0(act,gg){
 }
 function repSummaryHtml(it,i){
   const rep=it.reparacion?.tipo?{...it.reparacion,diametro:$("iDiam").value.trim()}:null;
-  const h0=HORAS_LIG.includes(it.act)&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo);
+  const h0=HORAS_LIG.includes(it.act)&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
   return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
 }
 function inspBoxHtml(v){
@@ -2524,12 +2526,26 @@ function firBoxHtml(v){const ns=inspList(v);if(!ns.length)return"";const can=!!a
   return ns.map(n=>{const f=firmas[slug(n)];return`<div class="firline"><span class="fiimg sm">${f?.img?.id?`<img src="${esc(fotoSrc(f.img.id))}" alt="Firma de ${esc(n)}">`:"Sin firma"}</span><span class="sub2">${esc(n)}</span>${can?`<button class="btn small" type="button" data-fpeg="${esc(n)}">📋 Pegar</button><button class="btn small" type="button" data-fsub="${esc(n)}">🖼 ${f?.img?.id?"Cambiar":"Subir"}</button><button class="btn small" type="button" data-fdib="${esc(n)}">✍ Dibujar</button>`:""}</div>`}).join("")}
 function refreshFir(){document.querySelectorAll("#itemsBox .itcard").forEach(c=>{const h=c.querySelector('[data-f="inspectores"]'),b=c.querySelector(".firbox");if(h&&b)b.innerHTML=firBoxHtml(h.value)})}
 function setInsp(card,list){const h=card.querySelector('[data-f="inspectores"]');h.value=[...new Set(list)].join(", ");card.querySelector(".inspbox").innerHTML=inspBoxHtml(h.value);card.querySelector(".firbox").innerHTML=firBoxHtml(h.value);syncCards();scheduleDraft?.()}
+// ---- varias camisas en un mismo informe: la camisa 1 usa los datos del punto; las demás, los suyos ----
+const camN=()=>+($("iNCam")?.value||1);
+function camBoxHtml(){const n=camN(),L=puntoF.camisas||[];if(n<2)return"";
+  const o=(arr,v)=>`<option value="">—</option>`+arr.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  return`<p class="note">La camisa 1 usa el DR, tipo, espesor y material de arriba. En cada actividad escoja a qué camisa corresponde. Todo sale en un solo reporte e informe.</p>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
+    return`<div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa ${q+2}</span>
+    <label class="f"><span class="label">DR inicio de camisa</span><input class="field mono" data-camf="dr" data-k="${q}" value="${esc(c.dr||"")}" placeholder="Ej: 125712,35" autocomplete="off"></label>
+    <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-camf="tipoReparacion" data-k="${q}">${o(TIPOS_REP,c.tipoReparacion)}</select></label>
+    <label class="f"><span class="label">Espesor de camisa (pulg)</span><select class="field mono" data-camf="espesor" data-k="${q}">${o(ESPESORES,c.espesor)}</select></label>
+    <label class="f"><span class="label">Material de camisa</span><select class="field" data-camf="material" data-k="${q}">${o(MATERIALES,c.material)}</select></label></div>`}).join("")}
+const camOpts=v=>{v=+v||1;return[...Array(Math.max(camN(),v))].map((_,q)=>`<option value="${q+1}"${q+1===v?" selected":""}>Camisa ${q+1}</option>`).join("")};
+function refreshCam(){const b=$("camBox");if(!b)return;b.innerHTML=camBoxHtml();b.hidden=camN()<2;b.querySelectorAll("input,select").forEach(el=>el.disabled=readOnly);
+  document.querySelectorAll("#itemsBox .camsel").forEach(l=>{l.hidden=camN()<2;const sl=l.querySelector("select");sl.innerHTML=camOpts(sl.value)})}
 function itemHtml(it,i){it=it||{};
   return `<div class="itcard${i===active?" active":""}" data-i="${i}" data-fo="${i}">
   <div class="ithead"><select class="field" data-f="act" aria-label="Actividad">${actOpts(it.act||"Zona sana")}</select>${readOnly?"":`<button class="btn small ghost" type="button" data-rm="${i}">Quitar</button>`}</div>
   <div class="grid2">
     <div class="f" style="grid-column:1/-1"><span class="label">Inspector(es)</span><input type="hidden" data-f="inspectores" value="${esc(it.inspectores||"")}"><div class="inspbox">${inspBoxHtml(it.inspectores)}</div><div class="firbox">${firBoxHtml(it.inspectores)}</div></div>
     <label class="f lugbis"${it.act==="Biseles"||it.act==="MT metal base camisa"?"":" hidden"}><span class="label">Lugar de inspección</span><select class="field" data-f="lugarInsp">${["Campo","Patio"].map(o=>`<option${(it.lugarInsp||"Patio")===o?" selected":""}>${o}</option>`).join("")}</select></label>
+    <label class="f camsel"${camN()>1?"":" hidden"}><span class="label">Camisa</span><select class="field" data-f="cam">${camOpts(it.cam)}</select></label>
     <label class="f"><span class="label">Día de inspección</span><input class="field" type="date" data-f="inspFecha" value="${esc(it.inspFecha||$("iFecha").value||"")}"></label>
     <div class="f fextra" style="grid-column:1/-1"><span class="label">Otras fechas de esta inspección (si se hizo en varios días)</span><div class="fexbox">${fexHtml(it)}</div></div>
     <label class="f"><span class="label">Entrega del informe</span><input class="field" type="date" data-f="entregaFecha" value="${esc(it.entregaFecha||"")}"></label>
@@ -2557,7 +2573,7 @@ $("itemsBox").addEventListener("click",e=>{const a=e.target.closest("[data-fexad
   card.querySelector(".fexbox").innerHTML=fexHtml(it);scheduleDraft()});
 function syncCards(){
   document.querySelectorAll("#itemsBox .itcard").forEach(c=>{const i=+c.dataset.i, g=k=>c.querySelector(`[data-f="${k}"]`); if(!formItems[i])return;
-    Object.assign(formItems[i],{act:g("act").value,inspectores:g("inspectores").value.trim(),inspFecha:g("inspFecha").value,lugarInsp:g("act").value==="Biseles"||g("act").value==="MT metal base camisa"?(g("lugarInsp")?.value||"Patio"):"",entregaFecha:g("entregaFecha").value,entregaQuien:g("entregaQuien").value.trim(),novedad:g("novedad").checked,observaciones:g("observaciones").value.trim()});
+    Object.assign(formItems[i],{cam:+(g("cam")?.value||1),act:g("act").value,inspectores:g("inspectores").value.trim(),inspFecha:g("inspFecha").value,lugarInsp:g("act").value==="Biseles"||g("act").value==="MT metal base camisa"?(g("lugarInsp")?.value||"Patio"):"",entregaFecha:g("entregaFecha").value,entregaQuien:g("entregaQuien").value.trim(),novedad:g("novedad").checked,observaciones:g("observaciones").value.trim()});
     zsSync(c,i);
     const tb=c.querySelectorAll("[data-tec]");if(tb.length)formItems[i].tecnicas=[...tb].filter(x=>x.checked).map(x=>x.dataset.tec)});
 }
@@ -2684,13 +2700,13 @@ function openForm(r,addAct,actIdx){
   $("iNom").value=NOMINALES.includes(r?.nominal)?r.nominal:"";
   $("iMatTub").value=MATERIALES.includes(r?.materialTub)?r.materialTub:"";
   $("iCoord").value=r?.coord||"";$("iCoordPatio").value=r?.coordPatio||"";
-  puntoF={act:"__punto",fotos:JSON.parse(JSON.stringify(r?.fotosPunto||{})),anexoMin:r?.anexoMin||"",repsExt:JSON.parse(JSON.stringify(r?.repsExt||[]))};extSel=null;setTimeout(refreshExt,0);fotosQuitadas.clear();
+  puntoF={act:"__punto",fotos:JSON.parse(JSON.stringify(r?.fotosPunto||{})),anexoMin:r?.anexoMin||"",repsExt:JSON.parse(JSON.stringify(r?.repsExt||[])),camisas:JSON.parse(JSON.stringify(r?.camisas||[]))};$("iNCam").value=String(Math.min(6,(r?.camisas?.length||0)+1));extSel=null;setTimeout(refreshExt,0);fotosQuitadas.clear();
   $("iPunto").value=r?.estadoPunto||(r?"":"En ejecución");
   $("iTerm").value=r?.terminadoEn||"";
   formItems=r?r.items.map(({consecutivo,...it})=>({...it})):[{act:"Zona sana",inspectores:store.get("ultimoInsp")||"",reparacion:defaultRep("Zona sana")}];
   active=Math.min(Math.max(0,actIdx||0),formItems.length-1);
   $("form").querySelectorAll("input,select,textarea").forEach(el=>el.disabled=readOnly);
-  renderItems();refreshFotos("P");loadRep(formItems[active]?.reparacion);
+  renderItems();refreshCam();refreshFotos("P");loadRep(formItems[active]?.reparacion);
   $("btnDel").hidden=!r||readOnly;$("btnDel").textContent="Eliminar punto";$("btnDel").dataset.confirm="";
   $("btnSave").hidden=readOnly;$("btnAddItem").hidden=readOnly;
   $("formErr").hidden=true;
@@ -2707,7 +2723,7 @@ function closeForm(){$("scrim").hidden=true;editing=null;dirty=false;clearTimeou
 const DRAFT_KEY="borradorPunto";
 let dirty=false, draftT=null;
 const FIELDS=["iCons","iFecha","iPk","iSistema","iLinea","iLineaOtra","iDiam","iLugar","iCiudad","iBase","iNivel1","iEntrega","iTipoRep","iEsp","iMat","iNom","iMatTub","iCoord","iCoordPatio","iPunto","iTerm"];
-function captureForm(){return{id:editing?.id||null,active,f:Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),items:readItems(),pf:puntoF.fotos||{},px:puntoF.repsExt||[],pm:puntoF.anexoMin||"",t:Date.now()}}
+function captureForm(){return{id:editing?.id||null,active,f:Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),items:readItems(),pf:puntoF.fotos||{},px:puntoF.repsExt||[],pm:puntoF.anexoMin||"",pc:puntoF.camisas||[],t:Date.now()}}
 function saveDraft(){if($("scrim").hidden||readOnly||!dirty)return;try{store.set(DRAFT_KEY,JSON.stringify(captureForm()))}catch(e){}}
 function scheduleDraft(){dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,500)}
 function readDraft(){try{const d=JSON.parse(store.get(DRAFT_KEY)||"null");return d&&Array.isArray(d.items)?d:null}catch(e){return null}}
@@ -2718,7 +2734,7 @@ function applyDraft(d){
   $("wLineaOtra").hidden=$("iLinea").value!=="__otra";
   setCiudad($("iCiudad").value);
   lastG=$("iTipoRep").value;
-  if(d.pf)puntoF={act:"__punto",fotos:d.pf,repsExt:d.px||r?.repsExt||[],anexoMin:d.pm??r?.anexoMin??""};refreshExt();
+  if(d.pf){puntoF={act:"__punto",fotos:d.pf,repsExt:d.px||r?.repsExt||[],anexoMin:d.pm??r?.anexoMin??"",camisas:d.pc||r?.camisas||[]};$("iNCam").value=String(Math.min(6,puntoF.camisas.length+1));setTimeout(refreshCam,0)}refreshExt();
   formItems=d.items.map(x=>({...x}));if(!formItems.length)formItems=[{act:"Zona sana",reparacion:null}];
   active=Math.min(Math.max(0,d.active||0),formItems.length-1);
   renderItems();refreshFotos("P");loadRep(formItems[active]?.reparacion);updateTermHint();
@@ -2764,6 +2780,8 @@ $("repParams").addEventListener("input",e=>{
 $("iPunto").addEventListener("change",updateTermHint);
 $("iTerm").addEventListener("input",updateTermHint);
 $("btnAddItem").addEventListener("click",addItem);
+$("iNCam").addEventListener("change",()=>{const n=camN();puntoF.camisas=(puntoF.camisas||[]).slice(0,n-1);while(puntoF.camisas.length<n-1)puntoF.camisas.push({});refreshCam();scheduleDraft()});
+["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];(puntoF.camisas[q]??={})[t.dataset.camf]=t.value.trim();scheduleDraft()}));
 $("form").addEventListener("click",e=>{
   const fcm=e.target.closest("[data-fcam],[data-fgal]");
   if(fcm){pedirFoto(foOf(fcm),fcm.dataset.fcam||fcm.dataset.fgal,+fcm.dataset.j,fcm.dataset.fcam?"cam":"gal");return}
@@ -3034,7 +3052,7 @@ $("form").addEventListener("submit",async e=>{
     materialTub:$("iMatTub").value,
     coord:$("iCoord").value.trim(),
     coordPatio:$("iCoordPatio").value.trim(),
-    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",repsExt:puntoF.repsExt||[],
+    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",repsExt:puntoF.repsExt||[],camisas:(puntoF.camisas||[]).slice(0,camN()-1).map(c=>({dr:c.dr||"",tipoReparacion:c.tipoReparacion||"",espesor:c.espesor||"",material:c.material||""})),
     fecha:$("iFecha").value,
     pk:$("iPk").value.trim(),
     dr:$("iDr").value.trim(),
@@ -3445,7 +3463,16 @@ function revisarPunto(r){const f=[];const tipoA=r.tipoReparacion==="Camisa Tipo 
   return[...new Set(f)]}
 // --- armado del reporte ---
 let REP_PT=null;
-async function generarReporte(r,modo){r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
+async function generarReporte(r,modo){
+  // varias camisas: cada camisa 2…n se genera aparte (con su DR, tipo, espesor y material, fórmulas ya resueltas) y sus hojas entran a este libro
+  const nCamR=r._sub?1:(r.camisas||[]).length+1,camDe=x=>Math.min(+x.cam||1,nCamR);const pqsCam=[];
+  if(nCamR>1&&modo!=="fotos"){for(let k=2;k<=nCamR;k++){const c=r.camisas[k-2]||{},its=(r.items||[]).filter(x=>camDe(x)===k);if(!its.length)continue;
+      const sr={...r,_sub:true,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,items:its};
+      const bl=await generarReporte(sr,modo==="borrador"?"borrador":"valores");const x=await leerExcelExt(await bl.arrayBuffer());
+      const sel=x.hojas.filter(h=>!h.oculta&&!/^matriz/i.test(h.nombre)&&!/ANEX|PORTADA/i.test(h.nombre));
+      const pq=await paqueteExt(x,sel,`Camisa ${k}`);pq.hojas.forEach(h=>{const sf=` C${k}`;h.nombre=h.nombre.replace(/ C\d$/,"").slice(0,31-sf.length)+sf;h.cam=k});pqsCam.push(pq)}
+    r={...r,items:(r.items||[]).filter(x=>camDe(x)===1)}}
+  r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
   const plantilla=await window.__plantilla?.();if(!plantilla)throw new Error("No hay plantilla en este equipo. Abra la app con internet y la clave de sincronización puesta para descargarla.");
   const ents=zipLeer(await plantilla.arrayBuffer());const E=Object.fromEntries(ents.map(e=>[e.name,e]));
   const txt=async n=>!E[n]&&typeof extra!=="undefined"&&extra[n]!=null?extra[n]:new TextDecoder().decode(await inflar(E[n]));
@@ -3711,7 +3738,8 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const extHojas=new Set(),medExt=new Map();let pqN=0;
   // reportes independientes de un compañero (p. ej. la cascota): van juntos, primero, en su propio orden, sin cambiar sus datos ni su esquema
   const indepExt=n=>/CASCOTA|\bCAS(C|CO)?\b/i.test(n);
-  const ordenTipo=n=>{const u=n.toUpperCase();if(u==="MATRIZ1")return 0;if(indepExt(n)){const m=n.match(/^\s*(\d+)(?:[.,](\d+))?/);return 1+(m?(+m[1]+(m[2]?+m[2]/10:0))/100:0.5)}if(/ANEX/.test(u))return 999;const h12=/12\s*H|-12\b|1-12|12H/.test(u)?100:0;const f=/^\d+F\.| F\d+$/.test(n)?0.5:0;
+  const ordenTipo=n=>{const m=n.match(/ C(\d)$/);const v=ordenTipo0(m?n.slice(0,-m[0].length):n);return!m||v===0||v>=999?v:Math.floor(v)+0.6+m[1]*0.03+(v%1?0.01:0)};
+  const ordenTipo0=n=>{const u=n.toUpperCase();if(u==="MATRIZ1")return 0;if(indepExt(n)){const m=n.match(/^\s*(\d+)(?:[.,](\d+))?/);return 1+(m?(+m[1]+(m[2]?+m[2]/10:0))/100:0.5)}if(/ANEX/.test(u))return 999;const h12=/12\s*H|-12\b|1-12|12H/.test(u)?100:0;const f=/^\d+F\.| F\d+$/.test(n)?0.5:0;
     if(/SC-ZS|SCAN\s*C/.test(u))return 10+f;if(/SCAN\s*A|ESPESOR/.test(u))return 12+f;if(/MT-ZS|METAL\s*BASE|MT-TN/.test(u))return 20+f;if(/BIS/.test(u))return 30+f;
     if(/PAUT/.test(u))return h12+(/CIRC|\bC-|SOLD C|CIRC/.test(u)?60:70)+f;if(/\bPT|PT-|PT\./.test(u))return h12+40+f;if(/\bMT|MT-|MT\./.test(u))return h12+50+f;return 500};
   // ---- reportes de compañeros: un solo origen de datos (Matriz1), la misma nomenclatura de soldaduras y el mismo esquema ----
@@ -3764,7 +3792,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
     const xfOff=its(blk(st,"cellXfs"),"xf").length;
     pon("cellXfs","xf",its(blk(ot,"cellXfs"),"xf").map(q=>q.replace(/fontId="(\d+)"/,(m,n)=>`fontId="${+n+oF}"`).replace(/fillId="(\d+)"/,(m,n)=>`fillId="${+n+oFi}"`).replace(/borderId="(\d+)"/,(m,n)=>`borderId="${+n+oB}"`).replace(/numFmtId="(\d+)"/,(m,n)=>`numFmtId="${nfMap[+n]??n}"`).replace(/xfId="\d+"/,'xfId="0"')));
     extra["xl/styles.xml"]=st;
-    for(const hx of pq.hojas){const base=hx.nombre.trim().replace(/ #\d+$/,"").slice(0,27);let nuevo=base;if(hoja[nuevo]){let k=2;while(hoja[`${base} #${k}`])k++;nuevo=`${base} #${k}`}
+    for(const hx of pq.hojas){const base=hx.cam?hx.nombre.trim():hx.nombre.trim().replace(/ #\d+$/,"").slice(0,27);let nuevo=base;if(hoja[nuevo]){let k=2;while(hoja[`${base} #${k}`])k++;nuevo=`${base} #${k}`}
       const nf="sheet"+(++sheetN);
       let x=hx.xml.replace(/(<sheetPr\b[^>]*?)\s+codeName="[^"]*"/,"$1").replace(/<c ([^>]*?)><f>'?Matriz1'?!\$?([A-Z]+)\$?(\d+)<\/f><\/c>/g,(m,at,c_,r_)=>{const v=celdas.Matriz1?.[c_+r_];if(v==null||v==="")return m;return typeof v==="number"?`<c ${at}><f>Matriz1!${c_}${r_}</f><v>${v}</v></c>`:`<c ${at} t="str"><f>Matriz1!${c_}${r_}</f><v>${xe(v)}</v></c>`})
         .replace(/(<c [^>]*?\bs=")(\d+)"/g,(m,a,n)=>`${a}${+n+xfOff}"`).replace(/(<row [^>]*?\bs=")(\d+)"/g,(m,a,n)=>`${a}${+n+xfOff}"`).replace(/(<col [^>]*?\bstyle=")(\d+)"/g,(m,a,n)=>`${a}${+n+xfOff}"`);
@@ -3774,7 +3802,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         extra["xl/drawings/"+nd]=hx.dib.xml;extra[`xl/drawings/_rels/${nd}.rels`]=dr+"</Relationships>";
         x=x.replace(/<drawing r:id="[^"]+"\s*\/>/,'<drawing r:id="rIdExtD"/>');r2+=`<Relationship Id="rIdExtD" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${nd}"/>`;
         ctAdd.push(`<Override PartName="/xl/drawings/${nd}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`)}
-      x=normalizarExt(x,hx.nombre);
+      if(!hx.cam)x=normalizarExt(x,hx.nombre);
       extra[`xl/worksheets/${nf}.xml`]=x;extra[`xl/worksheets/_rels/${nf}.xml.rels`]=r2+"</Relationships>";
       ctAdd.push(`<Override PartName="/xl/worksheets/${nf}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
       const nr="rIdC"+(++ridN);relsAdd.push(`<Relationship Id="${nr}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/${nf}.xml"/>`);rid[nr]=nf;
@@ -3789,9 +3817,10 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         wbxM=/<\/definedNames>/.test(wbxM)?wbxM.replace("</definedNames>",dn+"</definedNames>"):wbxM.replace("</sheets>","</sheets><definedNames>"+dn+"</definedNames>")}}
       if(hx.area){const dn=`<definedName name="_xlnm.Print_Area" localSheetId="${ins}">${hx.area.split(",").map(a=>`'${xe(nuevo.replace(/'/g,"''"))}'!${a}`).join(",")}</definedName>`;
         wbxM=/<\/definedNames>/.test(wbxM)?wbxM.replace("</definedNames>",dn+"</definedNames>"):wbxM.replace("</sheets>","</sheets><definedNames>"+dn+"</definedNames>")}
-      hoja[nuevo]=nf;visibles.add(nuevo);extHojas.add(nuevo);if(hx.dib&&!indepExt(hx.nombre))try{await esquemaExt(nuevo,hx.nombre,x,hx.dib.xml)}catch(err){console.warn("esquema ext",err)}
-      if(hx.cab?.inf&&r.consecutivo)C(nuevo,hx.cab.inf,r.consecutivo);if(hx.cab?.pk&&r.pk)C(nuevo,hx.cab.pk,r.pk)}}
+      hoja[nuevo]=nf;visibles.add(nuevo);extHojas.add(nuevo);if(hx.dib&&!hx.cam&&!indepExt(hx.nombre))try{await esquemaExt(nuevo,hx.nombre,x,hx.dib.xml)}catch(err){console.warn("esquema ext",err)}
+      if(!hx.cam&&hx.cab?.inf&&r.consecutivo)C(nuevo,hx.cab.inf,r.consecutivo);if(hx.cab?.pk&&r.pk)C(nuevo,hx.cab.pk,r.pk)}}
   for(const e of r.repsExt||[]){if(!e?.id)continue;let pq;try{pq=JSON.parse(await (await blobFoto(e.id)).text())}catch(err){throw new Error(`No pude abrir el reporte de compañero «${e.archivo||"Excel"}»: ${err.message||err}`)}(pq.hojas||[]).forEach(h=>{if(h.xml)h.xml=quitarAC(h.xml)});await insertarExt(pq)}
+  for(const pq of pqsCam)await insertarExt(pq); // hojas de las camisas 2, 3…
   const grupoBase=g=>g.replace(/#\d+$/,"");const esFoto=h=>/^\d+F\.|ANEXFOT/.test(h)||!!AREA_FOTOS[h]||/ F\d+$/.test(h);
   const grupoDe=h=>{const m=h.match(/^(\d+)F?\.\s*([A-Za-z]+)/);return m?m[1]+m[2]+(/12H|-12\b|1-12/.test(h)?"-12H":"")+((h.match(/ (#\d+)(?: F\d+)?$/)||[])[1]||""):h};
   const baseDe=h=>{if(PAGS_REP[h])return h;const sin=h.replace(/ #\d+(?= F\d+$|$)/,"");if(PAGS_REP[sin])return sin;return Object.keys(PAGS_REP).find(b=>sin.startsWith(b.slice(0,22))&&/ F\d+$|\(\d+\)$/.test(sin))||h};
@@ -3863,7 +3892,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   if(archivosQuitar.size){for(const a of archivosQuitar)ct=ct.replace(new RegExp(`<Override PartName="/${a.replace(/\./g,"\\.")}"[^>]*/>`),"");ct=ct.replace(/<Override [^>]*calcChain[^>]*\/>/,"");
     const wr=nuevas["xl/_rels/workbook.xml.rels"]??rels;nuevas["xl/_rels/workbook.xml.rels"]=wr.replace(/<Relationship [^>]*\/>/g,m=>{const id=(m.match(/Id="([^"]+)"/)||[])[1];return relsQuitar.has(id)||/calcChain/.test(m)?"":m})}
   nuevas["[Content_Types].xml"]=ct;
-  if(modo==="valores"){// sin vínculos: fórmulas → valores, sin enlaces a otros libros ni cadena de cálculo
+  if(modo==="valores"||(r._sub&&modo==="borrador")){// sin vínculos: fórmulas → valores, sin enlaces a otros libros ni cadena de cálculo
     const nombres=[...new Set([...ents.map(e=>e.name),...Object.keys(nuevas)])].filter(n=>!archivosQuitar.has(n));
     await sinVinculos(n=>nuevas[n]??txt(n),(n,x)=>{nuevas[n]=x},nombres);
     const fuera=nombres.filter(n=>/^xl\/externalLinks\//.test(n)||n==="xl/calcChain.xml");fuera.forEach(n=>archivosQuitar.add(n));
@@ -4080,7 +4109,13 @@ function fechasTxt(isos){const ds=[...new Set(isos.filter(Boolean))].sort();if(!
   const anos=[...new Set(grupos.map(g=>g.y))];
   return lista(grupos.map((g,i)=>`${lista(g.d.map(p2))} de ${MESES[g.m-1]}${anos.length>1||i===grupos.length-1?` del ${g.y}`:""}`))}
 const WNS="http://schemas.openxmlformats.org/wordprocessingml/2006/main",XMLNS_="http://www.w3.org/XML/1998/namespace";
-async function generarInforme(r){r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
+async function generarInforme(r){
+  // varias camisas: cada camisa 2…n se llena aparte (con su DR, tipo, espesor y material) y sus secciones entran a este informe
+  const nCamW=r._sub?1:(r.camisas||[]).length+1,camDeW=x=>Math.min(+x.cam||1,nCamW);const subsW=[];
+  if(nCamW>1){for(let k=2;k<=nCamW;k++){const c=r.camisas[k-2]||{},its=(r.items||[]).filter(x=>camDeW(x)===k);if(!its.length)continue;
+      const o=await generarInforme({...r,_sub:true,_camN:k,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,items:its});if(o)subsW.push({k,...o})}
+    r={...r,_camN:1,items:(r.items||[]).filter(x=>camDeW(x)===1)}}
+  r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
   const plantilla=await window.__plantillaWord?.();if(!plantilla)throw new Error("No hay plantilla del informe en este equipo. Abra la app con internet y toque 🔄 Sincronizar para descargarla.");
   const ents=zipLeer(await plantilla.arrayBuffer());const E=Object.fromEntries(ents.map(e=>[e.name,e]));
   const txt=async n=>new TextDecoder().decode(await inflar(E[n]));
@@ -4111,7 +4146,7 @@ async function generarInforme(r){r={...r,items:ligarHoras(r.items||[])};REP_PT=r
   const preW=xs=>{const l=[...new Set(xs.map(x=>LAB_W[x.act]).filter(Boolean))];const b=l.filter(x=>/bajado/.test(x));const o=l.filter(x=>!/bajado/.test(x));if(b.length===2)o.push("antes y después del bajado");else o.push(...b);return o.length?" "+(/ y /.test(o.at(-1))?o.join(", "):yL0(o)):""};
   const adjW=xs=>{const a=[...new Set(xs.map(x=>SOLD_ACTS[x.act]?.adj||(x.act==="0H"||x.act==="12H"?"":null)))];return a.length===1&&a[0]?a[0]:""};
   const desc=repCam?descCamisa(r,repCam):bis?descCamisa(r,{tipo:bis.reparacion?.tipoCamisa==="anilloex"?(+bis.reparacion.nAn===2?"Camisa doble anillo sobre existente":"Camisa sobre anillo y camisa existente"):bis.reparacion?.tipoCamisa==="anillos"?"Camisa sobre anillos":bis.reparacion?.tipoCamisa==="directa"?"Camisa directa":bis.reparacion?.tipoCamisa==="puenteada"?"Camisa puenteada":"Camisa armadillo"}):"";
-  const elem=desc||(tn?"tubería nueva (metal base)":r.tipoReparacion==="Ilícita"?"reparación de la válvula ilícita":r.tipoReparacion==="C&E"?"corte y empalme":"reparación");
+  const elem=(r._camN?s_=>s_+` #${r._camN}`:s_=>s_)(desc||(tn?"tubería nueva (metal base)":r.tipoReparacion==="Ilícita"?"reparación de la válvula ilícita":r.tipoReparacion==="C&E"?"corte y empalme":"reparación"));
   const lin=`${[r.sistema,r.linea].filter(Boolean).join(" ")} ${r.diametro||""} in`.replace(/\s+/g," ").trim();
   const drN=String(r.dr||"").replace(/^\s*DR\s*[:.]?\s*/i,"").trim(),pkTxt=`PK ${r.pk||""}${drN?` (DR ${drN})`:""}`;
   const enPK=`en el ${pkTxt} del ${lin}`;
@@ -4354,6 +4389,30 @@ async function generarInforme(r){r={...r,items:ligarHoras(r.items||[])};REP_PT=r
   let relMB=null;if(MB&&ext("rIdMB1")){try{medios["word/media/mbesq.png"]=await esquemaRep({...mb.reparacion,diametro:r.diametro},{tipoReparacion:r.tipoReparacion},ext("rIdMB1"));relMB=rel.replace("</Relationships>",'<Relationship Id="rIdMB1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/mbesq.png"/></Relationships>')}catch(err){console.warn("esquema MB",err)}}
   await pon("rId12",async e=>(await firmaRep(realizo,e))||await vacia(e,"image/png"));
   const casRel=[];for(const k of casImgs){const e=ext("rIdCAS"+k);if(!e)continue;try{medios["word/media/cas"+k+".png"]=await esqCascota(k,e);casRel.push(`<Relationship Id="rIdCAS${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cas${k}.png"/>`)}catch(err){console.warn("esquema cascota",err)}}
+  // ---- varias camisas ----
+  const WRNS="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  // primer nodo aún en el documento de una lista de anclas de la plantilla
+  const ancla=is=>is.map(i=>K[i]).find(n=>n&&n.isConnected)||null;
+  const vacioN=n=>n.localName==="p"&&!tx(n).trim()&&!n.getElementsByTagNameNS("*","blip").length;
+  const entre=(a,bs)=>{const out=[];const b=ancla(bs);let n=K[a]?.isConnected?K[a].nextSibling:null;while(n&&n!==b){out.push(n);n=n.nextSibling}
+    while(out.length&&vacioN(out[0]))out.shift();while(out.length&&vacioN(out.at(-1)))out.pop();return out};
+  if(r._sub){const ser=new XMLSerializer(),sx=ns=>ns.map(n=>ser.serializeToString(n));
+    const secs={alc:[K[20],K[22]].filter(n=>n&&n.isConnected),proc:entre(38,[41,42,50,58,66,76]),ident:entre(41,[66,67,76]),apl:entre(66,[72,73,74,75,76]),res:entre(80,[101,102]),conc:entre(103,[114])};
+    const usados=new Set();Object.values(secs).flat().forEach(n=>[...n.getElementsByTagNameNS("*","blip")].forEach(b=>usados.add(b.getAttributeNS(WRNS,"embed"))));
+    const imgs={};for(const id of usados){const t=id==="rIdMB1"?"word/media/mbesq.png":/^rIdCAS(\d+)$/.test(id)?"word/media/cas"+id.slice(6)+".png":target(id);const by=t&&medios[t];if(by)imgs[id]=by}
+    return{elem,secs:Object.fromEntries(Object.entries(secs).map(([k,v])=>[k,sx(v)])),imgs,obs}}
+  const camRel=[],camMed=[];
+  if(subsW.length){
+    const NSD=`xmlns:w="${WNS}" xmlns:r="${WRNS}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing"`;
+    const frag=xs=>xs.map(x=>{const d=new DOMParser().parseFromString(`<w:body ${NSD}>${x}</w:body>`,"application/xml");const n=d.documentElement.firstElementChild;return n&&n.localName!=="parsererror"?doc.importNode(n,true):null}).filter(Boolean);
+    const meter=(nodos,antes)=>{const ref=ancla(antes);if(!ref||!nodos.length)return;[doc.createElementNS(WNS,"w:p"),...nodos].forEach(n=>ref.parentNode.insertBefore(n,ref))};
+    let dp=9600;
+    for(const sb of subsW){const map={};for(const[id,by]of Object.entries(sb.imgs)){const nid=`rIdK${sb.k}_${id}`,mn=`cam${sb.k}_${id}.png`;map[id]=nid;camRel.push(`<Relationship Id="${nid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${mn}"/>`);camMed.push({name:"word/media/"+mn,data:by})}
+      const prep=xs=>{const ns=frag(xs);ns.forEach(n=>{[...n.getElementsByTagNameNS("*","blip")].forEach(b=>{const id=b.getAttributeNS(WRNS,"embed");if(map[id])b.setAttributeNS(WRNS,"r:embed",map[id])});[...n.getElementsByTagNameNS("*","docPr")].forEach(d=>d.setAttribute("id",String(++dp)))});return ns};
+      meter(prep(sb.secs.alc),[23]);meter(prep(sb.secs.proc),[41,42,50,58,66,76]);meter(prep(sb.secs.ident),[66,67,76]);meter(prep(sb.secs.apl),[72,73,74,75,76]);meter(prep(sb.secs.res),[101,102]);meter(prep(sb.secs.conc),[114]);
+      if(sb.obs?.length&&K[116]?.isConnected){const q=K[116].cloneNode(true);setT(q,`Camisa #${sb.k}: `+sb.obs.join(" · "));K[116].parentNode.insertBefore(q,K[116].nextSibling)}}
+    // alcance: todas las camisas del punto
+    if(K[14]?.isConnected){const els=[elem,...subsW.map(x=>x.elem)].map(e=>"la "+e);setT(K[14],`Aplicación de END en instalación de ${els.length>1?els.slice(0,-1).join(", ")+" y "+els.at(-1):els[0]} en el PK ${r.pk||""} del ${lin}, así:`)}}
   // numeración de los esquemas en el orden del documento
   {let n=0;[...body.getElementsByTagNameNS(WNS,"p")].forEach(p=>{const t=tx(p);if(/^\s*Esquema\s*\d+\.?/.test(t))setT(p,t.replace(/^\s*Esquema\s*\d+\.?\s*/,`Esquema ${++n}. `))})}
   // la de portada es JPEG: si la imagen nueva es PNG, se guarda igual con su contenido (Word lo reconoce por el contenido)
@@ -4361,9 +4420,9 @@ async function generarInforme(r){r={...r,items:ligarHoras(r.items||[])};REP_PT=r
     const i=ts.findIndex(t=>/Informe N°/.test(t.textContent));if(i<0)continue;let j=i+1;const out=[];while(j<ts.length&&!/Pag/i.test(ts[j].textContent)){out.push(ts[j]);j++}
     if(out.length){out[0].textContent=r.consecutivo||"";out.slice(1).forEach(t=>t.textContent="");extra[n]=new TextEncoder().encode(new XMLSerializer().serializeToString(d))}}
   const salida=ents.map(e=>extra[e.name]?{name:e.name,data:extra[e.name]}:e.name==="word/document.xml"?{name:e.name,data:new TextEncoder().encode(new XMLSerializer().serializeToString(doc))}:medios[e.name]?{name:e.name,data:medios[e.name]}:{name:e.name,raw:e});
-  {let rn=relMB||rel;if(casRel.length)rn=rn.replace("</Relationships>",casRel.join("")+"</Relationships>");
+  {let rn=relMB||rel;if(casRel.length||camRel.length)rn=rn.replace("</Relationships>",casRel.join("")+camRel.join("")+"</Relationships>");
     if(rn!==rel){const k=salida.findIndex(x=>x.name==="word/_rels/document.xml.rels");if(k>=0)salida[k]={name:salida[k].name,data:new TextEncoder().encode(rn)}}
-    if(relMB)salida.push({name:"word/media/mbesq.png",data:medios["word/media/mbesq.png"]});casImgs.forEach(k=>{if(medios["word/media/cas"+k+".png"])salida.push({name:"word/media/cas"+k+".png",data:medios["word/media/cas"+k+".png"]})})}
+    if(relMB)salida.push({name:"word/media/mbesq.png",data:medios["word/media/mbesq.png"]});camMed.forEach(m=>salida.push(m));casImgs.forEach(k=>{if(medios["word/media/cas"+k+".png"])salida.push({name:"word/media/cas"+k+".png",data:medios["word/media/cas"+k+".png"]})})}
   const z=await zipEscribir(salida);return new Blob([z],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})}
 async function accionInforme(r,btn){{const dv=await desviaciones(r).catch(()=>[]);if(dv.length&&!(await avisoLista("Desviaciones entre inspectores",dv,"Generar el Word igual","Volver a revisar")))return}
   const t0=btn.textContent;btn.disabled=true;btn.textContent="Generando…";
