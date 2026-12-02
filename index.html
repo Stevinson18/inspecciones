@@ -1545,9 +1545,12 @@ const tubosDe=rp=>{const ids=String(rp?.ids||"").split(/[,;/]|\s+y\s+/).map(x=>x
 const longTN=(rp,diam)=>{const od=odOf(diam);if(!od)return null;const ext=num(rp?.extremo)??110,cen=num(rp?.centro)??3000;return Math.round((2*ext+cen)/100*od*25.4*Math.PI)};const TEC_TN=[["MT","MT fluorescentes"],["SCANC","Scan C"]];
 const conTecUI=a=>conTec(a)||esTN(a);
 const tipoAForm=()=>$("iTipoRep").value==="Camisa Tipo A";
+// tipo de reparación de la camisa a la que pertenece la actividad (camisa 1 = el de arriba)
+const gOf=it=>{const k=+(it?.cam)||1;return k>1?(puntoF.camisas?.[k-2]?.tipoReparacion||""):$("iTipoRep").value};
+const tipoAIt=it=>gOf(it)==="Camisa Tipo A";
 function h0CalcHtml(it){
   const tec=it.tecnicas||[]; if(!tec.includes("MT")&&!tec.includes("PT"))return"";
-  const c=calcInsp(it.reparacion,$("iDiam").value,$("iEsp").value,tipoAForm());
+  const c=calcInsp(it.reparacion,$("iDiam").value,$("iEsp").value,tipoAIt(it));
   if(c.err)return`<div class="calc"><strong>Longitud inspeccionada PT/MT</strong><span class="note">${esc(c.err)}</span></div>`;
   return`<div class="calc"><strong>Longitud inspeccionada PT/MT (100 %)</strong>
   <div class="calcwrap"><table>${c.rows.map(([a,b,v])=>`<tr><td>${esc(a)}</td><td class="muted">${esc(b)}</td><td>${mm(v)} mm</td></tr>`).join("")}</table></div>
@@ -1594,7 +1597,7 @@ const tecsDe=it=>(t=>t.length?[...t,"AUX"]:t)(tecsDe0(it));
 const tecsDe0=it=>it.act==="Zona sana"?zsT(it).map(t=>t==="SCANA"?"UTME":t==="SCANC"?"PAUT":"MT"):it.act==="Biseles"?["PT"]:it.act==="MT metal base camisa"?["MT"]:esTN(it.act)?[...new Set((it.tecnicas||[]).map(t=>t==="SCANC"?"PAUT":t))].filter(t=>EQ_CAMPOS[t]):conTec(it.act)?(it.tecnicas||[]).filter(t=>EQ_CAMPOS[t]):[];
 function eqHtml(it){const ts0=tecsDe(it);if(!ts0.length)return"";
   // PAUT longitudinal y circunferencial pueden hacerse con equipos distintos
-  const pl=conTec(it.act)?plTiposDe(it,tipoAForm()):[];const dos=ts0.includes("PAUT")&&pl.includes("LONG")&&pl.includes("CIRC");
+  const pl=conTec(it.act)?plTiposDe(it,tipoAIt(it)):[];const dos=ts0.includes("PAUT")&&pl.includes("LONG")&&pl.includes("CIRC");
   const ts=dos?ts0.flatMap(t=>t==="PAUT"?["PAUT","PAUTC"]:[t]):ts0;
   return`<span class="label">Equipos y consumibles usados</span>`+ts.map(t=>{const tc=t==="PAUTC"?"PAUT":t;const lst=equipos.filter(e=>e.tecnica===tc);const sel=it.equipos?.[t]||"";
     const nom=t==="PAUTC"?"PAUT circ.":t==="PAUT"&&dos?"PAUT long.":t;
@@ -1771,7 +1774,7 @@ function planDeTexto(tx,tipo){const t=tx.replace(/\r/g,"").replace(/[ \t]+/g," "
   return v}
 // en la actividad: qué planes aplican y cuál cuadra mejor con el punto
 const plTiposDe=(it,tipoA)=>{if(it.act==="Zona sana")return zsT(it).filter(t=>t!=="MT");if(esTN(it.act))return(it.tecnicas||[]).includes("SCANC")?["SCANC"]:[];if(!(conTec(it.act)&&(it.tecnicas||[]).includes("PAUT")))return[];
-  if(!it.reparacion?.tipo)return["LONG","CIRC"];let ta=tipoA;if(ta===undefined){try{ta=tipoAForm()}catch(e){ta=false}}
+  if(!it.reparacion?.tipo)return["LONG","CIRC"];let ta=tipoA;if(ta===undefined){try{ta=tipoAIt(it)}catch(e){ta=false}}
   const js=juntasDe(it.reparacion,ta,it);return[js.some(j=>j.tipo==="long")&&pautOk(it,"LONG")&&"LONG",js.some(j=>j.tipo==="circ")&&pautOk(it,"CIRC")&&"CIRC"].filter(Boolean)};
 function plEncaje(p,it){const esp=numIn(p.tipo==="SCANC"||p.tipo==="SCANA"?$("iNom").value:$("iEsp").value), dia=numIn($("iDiam").value), ins=inspList(it.inspectores);
   const enR=(v,a,b)=>v==null?null:((numIn(a)==null||v>=numIn(a)-1e-6)&&(numIn(b)==null||v<=numIn(b)+1e-6));
@@ -1989,7 +1992,7 @@ function soldLista(){const b=$("iBase").value;const base=SOLDADORES_BASE[b]||[..
   return[...new Set([...base,...usados])]}
 function soldSel(val,attrs){const l=soldLista();return`<select class="field sold" ${attrs}${readOnly?" disabled":""}><option value="">—</option>${l.map(x=>`<option${x===val?" selected":""}>${esc(x)}</option>`).join("")}${val&&!l.includes(val)?`<option selected>${esc(val)}</option>`:""}<option value="__otro">Otro…</option></select>`}
 function soldHtml(it){
-  if(!conTec(it.act))return"";const js=juntasDe(it.reparacion,tipoAForm(),{juntasTT:it.juntasTT});if(!js.length)return"";const no=juntasNo(it,it.reparacion);
+  if(!conTec(it.act))return"";const js=juntasDe(it.reparacion,tipoAIt(it),{juntasTT:it.juntasTT});if(!js.length)return"";const no=juntasNo(it,it.reparacion);
   const v=it.soldadores||{};const lg=js.filter(j=>j.tipo==="long"),cc=js.filter(j=>j.tipo==="circ");
   const fila=j=>{if(no.has(j.id))return"";const p=String(v[j.id]||"").split("/").map(x=>x.trim());
     return`<div class="sfila"><span class="sid">${esc(j.id)}</span>${soldSel(p[0]||"",`data-sj="${esc(j.id)}" data-sp="0" aria-label="Soldador ${esc(j.id)}"`)}${j.tipo==="circ"?soldSel(p[1]||"",`data-sj="${esc(j.id)}" data-sp="1" aria-label="Segundo soldador ${esc(j.id)}"`):""}</div>`};
@@ -2010,7 +2013,7 @@ const IND_CAMPOS={PT:[["ini","Inicio (mm)"],["lon","Longitud (mm)"]],MT:[["ini",
 const IND_TIPOS=["Lineal","Redondeada","Porosidad","Falta de fusión","Falta de penetración","Grieta","Socavado","Escoria","Concavidad","Laminación"];
 const indTecs=it=>[...new Set([...(it.tecnicas||[]).filter(t=>IND_CAMPOS[t]),...(exOn(it)?["PAUT"]:[])])];
 function indHtml(it){if(!conTec(it.act)||!it.reparacion?.tipo)return"";const tecs=indTecs(it);if(!tecs.length)return"";
-  const js=juntasDe(it.reparacion,tipoAForm(),it),L=it.ind||[],ro=readOnly?" disabled":"";
+  const js=juntasDe(it.reparacion,tipoAIt(it),it),L=it.ind||[],ro=readOnly?" disabled":"";
   const sel=(k,v,ops,n)=>`<select class="field" data-ind="${n}" data-ik="${k}"${ro}>${ops.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}${v&&!ops.includes(v)?`<option selected>${esc(v)}</option>`:""}</select>`;
   return`<span class="label">Indicaciones encontradas</span><p class="note">Si una junta tiene indicación, agrégala aquí: sale en su fila del reporte con sus medidas y resultado. Las demás juntas quedan "OK".</p>
   ${L.map((d,n)=>`<div class="eqcard" style="padding:10px">
@@ -2034,7 +2037,7 @@ $("itemsBox").addEventListener("click",e=>{const a=e.target.closest("[data-exadd
 function refreshRepThumb(i){const card=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"]`),it=formItems[i];const b=card?.querySelector(".itrep");if(b&&it)b.innerHTML=repSummaryHtml(it,i)}
 function refreshInd(i){const card=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"]`),it=formItems[i];if(!card||!it)return;const b=card.querySelector(".indbox");if(b)b.innerHTML=indHtml(it)}
 $("itemsBox").addEventListener("click",e=>{const a=e.target.closest("[data-indadd],[data-inddel]");if(!a||readOnly)return;const i=+a.closest(".itcard").dataset.i,it=formItems[i];if(!it)return;
-  if(a.dataset.indadd){const tecs=indTecs(it);const ex=a.dataset.indadd==="ex";const js=ex?exJuntas(it.exSold).map(j=>"EX·"+j.id):juntasDe(it.reparacion,tipoAForm(),it).map(j=>j.id);it.ind=[...(it.ind||[]),{tec:ex?"PAUT":tecs[0],j:js[0]||"",res:"Aceptable"}]}
+  if(a.dataset.indadd){const tecs=indTecs(it);const ex=a.dataset.indadd==="ex";const js=ex?exJuntas(it.exSold).map(j=>"EX·"+j.id):juntasDe(it.reparacion,tipoAIt(it),it).map(j=>j.id);it.ind=[...(it.ind||[]),{tec:ex?"PAUT":tecs[0],j:js[0]||"",res:"Aceptable"}]}
   else it.ind=(it.ind||[]).filter((_,n)=>n!==+a.dataset.inddel);refreshInd(i);refreshEx(i);if(a.dataset.indadd==="ex")setTimeout(()=>{const c=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"] .indbox .eqcard:last-of-type`);c?.scrollIntoView({behavior:"smooth",block:"center"})},50);scheduleDraft()});
 ["input","change"].forEach(ev=>$("itemsBox").addEventListener(ev,e=>{const n=e.target.dataset?.ind;if(n==null)return;const i=+e.target.closest(".itcard").dataset.i,it=formItems[i];if(!it?.ind?.[n])return;
   it.ind[n]={...it.ind[n],[e.target.dataset.ik]:e.target.value};if(ev==="change"&&e.target.dataset.ik==="tec")refreshInd(i);scheduleDraft()}));
@@ -2043,7 +2046,7 @@ function refreshSold(i){const card=$("itemsBox")?.querySelector(`.itcard[data-i=
   if(conTec(it.act)&&!Object.keys(it.soldadores||{}).length){const o=formItems.find(x=>x!==it&&Object.keys(x.soldadores||{}).length);if(o)it.soldadores={...o.soldadores}}
   const b=card.querySelector(".soldbox");if(b)b.innerHTML=soldHtml(it);refreshEx(i)}
 const soldDe=(it,id)=>String(it.soldadores?.[id]||"").split("/").map(x=>x.trim()).filter(Boolean).join(" / ");
-function fotoGrupos(it,tipoA=tipoAForm()){
+function fotoGrupos(it,tipoA=tipoAIt(it)){
   const g=[];
   if(it.act==="Zona sana"&&it.reparacion?.tipo){const a=zsAreasIt(it);if(zsT(it).some(t=>t!=="MT"))g.push({k:"ZSI",t:"Imágenes de inspección zona sana",caps:a,min:a.length,fixed:true,byCap:true,sinEstampe:true});if(zsT(it).includes("MT"))g.push({k:"MT",t:"Fotos MT zona sana",caps:FOTO_MT,min:6})}
   if(conTec(it.act)&&(it.tecnicas||[]).includes("PAUT")){const j=juntasPAUT(it.reparacion,tipoA,it);
@@ -2075,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v136";
+const LOCAL=!!window.__LOCAL;const APPV="v137";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2512,7 +2515,7 @@ function defaultRep0(act,gg){
 function repSummaryHtml(it,i){
   const rep=it.reparacion?.tipo?{...it.reparacion,diametro:$("iDiam").value.trim()}:null;
   const h0=HORAS_LIG.includes(it.act)&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
-  return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
+  return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${!rep&&conTec(it.act)&&!readOnly?`<p class="note" style="color:var(--bad,#b42318)">${gOf(it)?"Dibuje el esquema":`Falta el tipo de reparación de la camisa ${+it.cam||1} (${(+it.cam||1)>1?"en Camisas de este informe":"arriba, en Tipo de reparación"})`}: sin esquema no salen los soldadores ni las imágenes PAUT.</p>`:""}${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
 }
 function inspBoxHtml(v){
   const sel=inspList(v);
@@ -2530,7 +2533,7 @@ function setInsp(card,list){const h=card.querySelector('[data-f="inspectores"]')
 const camN=()=>+($("iNCam")?.value||1);
 function camBoxHtml(){const n=camN(),L=puntoF.camisas||[];if(n<2)return"";
   const o=(arr,v)=>`<option value="">—</option>`+arr.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
-  return`<p class="note">La camisa 1 usa el DR, tipo, espesor y material de arriba. En cada actividad escoja a qué camisa corresponde. Todo sale en un solo reporte e informe.</p>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
+  const g1=$("iTipoRep").value;return`${g1?"":`<p class="note" style="color:var(--bad,#b42318)">Camisa 1: falta escoger el Tipo de reparación arriba.</p>`}<p class="note">La camisa 1 usa el DR, tipo, espesor y material de arriba. En cada actividad escoja a qué camisa corresponde. Todo sale en un solo reporte e informe.</p>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
     return`<div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa ${q+2}</span>
     <label class="f"><span class="label">DR inicio de camisa</span><input class="field mono" data-camf="dr" data-k="${q}" value="${esc(c.dr||"")}" placeholder="Ej: 125712,35" autocomplete="off"></label>
     <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-camf="tipoReparacion" data-k="${q}">${o(TIPOS_REP,c.tipoReparacion)}</select></label>
@@ -2581,7 +2584,7 @@ function syncCards(){
 function commitRep(){if(formItems[active]&&$("repBox").closest(".itcard"))formItems[active].reparacion=readRep()}
 function readItems(){syncCards();commitRep();return formItems.map(({consecutivo,...x})=>{const o={...x,reparacion:x.reparacion||null};
   if(o.zsMin)o.zsMin=Object.fromEntries(Object.entries(o.zsMin).filter(([k,v])=>v));
-  if(conTec(o.act)&&(o.tecnicas||[]).some(t=>t==="MT"||t==="PT")){const c=calcInsp(o.reparacion,$("iDiam").value,$("iEsp").value,tipoAForm());o.longInspMm=c.err?null:Math.round(c.total*25.4)}else o.longInspMm=null;
+  if(conTec(o.act)&&(o.tecnicas||[]).some(t=>t==="MT"||t==="PT")){const c=calcInsp(o.reparacion,$("iDiam").value,$("iEsp").value,tipoAIt(o));o.longInspMm=c.err?null:Math.round(c.total*25.4)}else o.longInspMm=null;
   delete o.longInsp;
   return o})}
 function loadRep(rep){
@@ -2605,14 +2608,14 @@ function copiarDeTN(i){const it=formItems[i];if(!it||!esTN(it.act))return false;
   const cp=o=>o==null?o:JSON.parse(JSON.stringify(o));Object.assign(it,{reparacion:cp(src.reparacion),tecnicas:cp(src.tecnicas)||it.tecnicas,equipos:cp(src.equipos),planes:cp(src.planes)});
   if(!it.etapa&&src.etapa==="Antes del doblado")it.etapa="Después del doblado";return true}
 function copiarDeHoras(i){const it=formItems[i];if(!it||!conTec(it.act)||!vacioIt(it))return false;
-  const src=[...formItems].reverse().find((x,k)=>x!==it&&conTec(x.act)&&x.reparacion?.tipo&&!vacioIt(x))||[...formItems].reverse().find(x=>x!==it&&conTec(x.act)&&x.reparacion?.tipo);if(!src)return false;
+  const mc=x=>(+x.cam||1)===(+it.cam||1);const src=[...formItems].reverse().find((x,k)=>x!==it&&mc(x)&&conTec(x.act)&&x.reparacion?.tipo&&!vacioIt(x))||[...formItems].reverse().find(x=>x!==it&&mc(x)&&conTec(x.act)&&x.reparacion?.tipo);if(!src)return false;
   const cp=o=>o==null?o:JSON.parse(JSON.stringify(o));
   Object.assign(it,{reparacion:cp(src.reparacion),soldadores:cp(src.soldadores)||{},tecnicas:cp(src.tecnicas)||it.tecnicas,pautSin:cp(src.pautSin),equipos:cp(src.equipos),planes:cp(src.planes),inspectores:it.inspectores||src.inspectores});
   delete it.juntasNo;delete it.sinAnillos;delete it.ind;return true}
 function addItem(){
   syncCards();commitRep();
-  const used=new Set(formItems.map(x=>x.act)), next=formItems.some(x=>esTN(x.act))&&!used.has("0H")&&!used.has("Biseles")?(formItems.find(x=>esTN(x.act)).act):used.has("0H")&&!used.has("12H")?"12H":(ACTS.find(([n])=>!used.has(n))||ACTS[0])[0];
-  formItems.push({act:next,inspectores:formItems[formItems.length-1]?.inspectores||store.get("ultimoInsp")||"",inspFecha:formItems[formItems.length-1]?.inspFecha||$("iFecha").value,reparacion:defaultRep(next)});
+  const camU=+formItems[formItems.length-1]?.cam||1,used=new Set(formItems.filter(x=>(+x.cam||1)===camU).map(x=>x.act)), next=formItems.some(x=>esTN(x.act))&&!used.has("0H")&&!used.has("Biseles")?(formItems.find(x=>esTN(x.act)).act):used.has("0H")&&!used.has("12H")?"12H":(ACTS.find(([n])=>!used.has(n))||ACTS[0])[0];
+  formItems.push({act:next,inspectores:formItems[formItems.length-1]?.inspectores||store.get("ultimoInsp")||"",inspFecha:formItems[formItems.length-1]?.inspFecha||$("iFecha").value,...(camU>1?{cam:camU}:{}),reparacion:defaultRep(next,gOf({cam:camU}))});
   if(copiarDeTN(formItems.length-1))setTimeout(()=>toast("Copié los tubos y técnicas de la otra tubería nueva. Revisa la etapa, la fecha y el inspector."),50);
   else if(copiarDeHoras(formItems.length-1))setTimeout(()=>toast("Copié el esquema, longitudes, soldadores y técnicas de la otra actividad. Marca las juntas que se inspeccionaron."),50);
   active=formItems.length-1;loadRep(formItems[active].reparacion);renderItems();updateTermHint();
@@ -2781,7 +2784,10 @@ $("iPunto").addEventListener("change",updateTermHint);
 $("iTerm").addEventListener("input",updateTermHint);
 $("btnAddItem").addEventListener("click",addItem);
 $("iNCam").addEventListener("change",()=>{const n=camN();puntoF.camisas=(puntoF.camisas||[]).slice(0,n-1);while(puntoF.camisas.length<n-1)puntoF.camisas.push({});refreshCam();scheduleDraft()});
-["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];(puntoF.camisas[q]??={})[t.dataset.camf]=t.value.trim();scheduleDraft()}));
+["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];const prevG=puntoF.camisas[q]?.tipoReparacion||"";(puntoF.camisas[q]??={})[t.dataset.camf]=t.value.trim();
+  if(t.dataset.camf==="tipoReparacion"&&ev==="change"){syncCards();commitRep();formItems.forEach(it=>{if((+it.cam||1)!==q+2)return;const cur=it.reparacion?.tipo,prev=defaultRep(it.act,prevG);
+    if(!cur||(prev&&cur===prev.tipo&&(!prev.tipoCamisa||prev.tipoCamisa===it.reparacion.tipoCamisa)))it.reparacion=defaultRep(it.act,t.value)});loadRep(formItems[active]?.reparacion);renderItems()}
+  scheduleDraft()}));
 $("form").addEventListener("click",e=>{
   const fcm=e.target.closest("[data-fcam],[data-fgal]");
   if(fcm){pedirFoto(foOf(fcm),fcm.dataset.fcam||fcm.dataset.fgal,+fcm.dataset.j,fcm.dataset.fcam?"cam":"gal");return}
@@ -2956,9 +2962,9 @@ $("iAnxMin").addEventListener("change",e=>{puntoF.anexoMin=e.target.value;refres
 $("form").addEventListener("focusin",e=>{const t=e.target;if(t.dataset?.fcap!=null&&t.value){const def=t.defaultValue;if(t.value===def)setTimeout(()=>{try{t.select()}catch(_){}},0)}});
 $("form").addEventListener("input",e=>{if(e.target.dataset.medida){const it=own(+e.target.dataset.mi);if(it){it[e.target.dataset.medida]=e.target.value.trim();scheduleDraft()}return}if(e.target.dataset.fcap!=null){const i=foOf(e.target);setFoto(i,e.target.dataset.fcap,+e.target.dataset.j,e.target.dataset.bycap?{desc:e.target.value}:{cap:e.target.value})}});
 $("itemsBox").addEventListener("click",e=>{const bt=e.target.closest("[data-jsett]");if(bt&&!readOnly){const card=bt.closest(".itcard");const i=+card.dataset.i,it=formItems[i];if(!it)return;const[t,m]=bt.dataset.jsett.split("|");
-    const js=juntasDe(it.reparacion,tipoAForm(),{juntasTT:it.juntasTT});it.juntasNoT={...(it.juntasNoT||{}),[t]:m==="todas"?[]:js.filter(esAnillo).map(j=>j.id)};refreshSold(i);refreshFotos(i);refreshPl(i);refreshH0?.(i);scheduleDraft();return}
+    const js=juntasDe(it.reparacion,tipoAIt(it),{juntasTT:it.juntasTT});it.juntasNoT={...(it.juntasNoT||{}),[t]:m==="todas"?[]:js.filter(esAnillo).map(j=>j.id)};refreshSold(i);refreshFotos(i);refreshPl(i);refreshH0?.(i);scheduleDraft();return}
   const b=e.target.closest("[data-jset]");if(!b||readOnly)return;const card=b.closest(".itcard");const i=+card.dataset.i,it=formItems[i];if(!it)return;
-  const js=juntasDe(it.reparacion,tipoAForm(),{juntasTT:it.juntasTT}),m=b.dataset.jset;it.juntasNo=m==="todas"?[]:js.filter(j=>m==="anillos"?!esAnillo(j):esAnillo(j)).map(j=>j.id);delete it.sinAnillos;
+  const js=juntasDe(it.reparacion,tipoAIt(it),{juntasTT:it.juntasTT}),m=b.dataset.jset;it.juntasNo=m==="todas"?[]:js.filter(j=>m==="anillos"?!esAnillo(j):esAnillo(j)).map(j=>j.id);delete it.sinAnillos;
   refreshSold(i);refreshFotos(i);refreshPl(i);scheduleDraft()});
 $("itemsBox").addEventListener("click",e=>{
   const rb=e.target.closest("[data-rep]");
@@ -2980,7 +2986,7 @@ $("itemsBox").addEventListener("change",e=>{const f=e.target.dataset.f, card=e.t
     else if(esTN(e.target.value)&&copiarDeTN(i)){toast("Copié los tubos y técnicas de la otra tubería nueva.")}
     else if(conTec(e.target.value)&&copiarDeHoras(i)){if(i===active)loadRep(formItems[i].reparacion);else card.querySelector(".itrep").innerHTML=repSummaryHtml(formItems[i],i);toast("Copié el esquema, longitudes, soldadores y técnicas de la otra actividad. Marca las juntas que se inspeccionaron.")}
     else if((e.target.value==="MT metal base camisa"||e.target.value==="Biseles")&&cur?.tipo!=="Biseles"){// toma secciones y longitudes de la camisa ya dibujada (si hay)
-      const cam=cur?.tipo&&/Camisa/.test(cur.tipo)?cur:formItems.map(x=>x.reparacion).find(x=>x?.tipo&&/Camisa/.test(x.tipo));const b=defaultRep(e.target.value);
+      const cam=cur?.tipo&&/Camisa/.test(cur.tipo)?cur:formItems.filter(x=>(+x.cam||1)===(+formItems[i].cam||1)).map(x=>x.reparacion).find(x=>x?.tipo&&/Camisa/.test(x.tipo));const b=defaultRep(e.target.value,gOf(formItems[i]));
       if(cam){const lg=cam.largos||{};b.unidad=cam.unidad||"cm";if(cam.tipo==="Camisa directa"){b.tipoCamisa="directa";b.largoCamisa=cdDe(cam)||""}
         else if(cam.tipo==="Camisa puenteada"){b.tipoCamisa="puenteada";b.largoCamisa=lg.pu?.[0]||""}
         else if(cam.tipo==="Camisa doble anillo sobre existente"){b.tipoCamisa="anilloex";b.nAn=2;b.largoAnillo=lg.a1?.[0]||"";b.largoAnillo2=lg.a2?.[0]||"";b.largoSobre=lg.sc?.[0]||"";b.exLado=cam.exLado||"Aguas abajo (derecha)";b.exTipo=/seccionada|armadillo/i.test(cam.exTipo||"")?"Seccionada":/directa/i.test(cam.exTipo||"")?"Directa":"Sobre anillos"}
@@ -2988,7 +2994,10 @@ $("itemsBox").addEventListener("change",e=>{const f=e.target.dataset.f, card=e.t
         else if(/anillos/.test(cam.tipo)){b.tipoCamisa="anillos";b.largoAnillo=lg.an?.[0]||"";b.largoSobre=lg.sc?.[0]||""}
         else if(cam.tipo==="Camisa armadillo"){const d=nInt(cam.directas,3,1,30);b.tipoCamisa="seccionada";b.nDir=Math.min(d,12);b.nSob=Math.min(d-1,12);b.largosDir=(lg.dir||[]).slice(0,12);b.largosSob=(lg.sob||[]).slice(0,12)}}
       formItems[i].reparacion=b;if(i===active)loadRep(b);else card.querySelector(".itrep").innerHTML=repSummaryHtml(formItems[i],i);toast(`${e.target.value==="Biseles"?"Biseles":"Metal base camisa"}: tomé las secciones de la camisa. Revisa las longitudes en el esquema.`)}
-    else if(!cur?.tipo||cur.tipo===defaultRep(prev)?.tipo){formItems[i].reparacion=defaultRep(e.target.value);if(i===active)loadRep(formItems[i].reparacion);else card.querySelector(".itrep").innerHTML=repSummaryHtml(formItems[i],i)}}
+    else if(!cur?.tipo||cur.tipo===defaultRep(prev,gOf(formItems[i]))?.tipo){formItems[i].reparacion=defaultRep(e.target.value,gOf(formItems[i]));if(i===active)loadRep(formItems[i].reparacion);else card.querySelector(".itrep").innerHTML=repSummaryHtml(formItems[i],i)}}
+  if(f==="cam"){const it=formItems[i],oldG=gOf(it);syncCards();commitRep();const cur=it.reparacion?.tipo,prev=defaultRep(it.act,oldG);
+    if(conTec(it.act)&&vacioIt(it)&&copiarDeHoras(i)){}else if(!cur||(prev&&cur===prev.tipo&&(!prev.tipoCamisa||prev.tipoCamisa===it.reparacion.tipoCamisa)))it.reparacion=defaultRep(it.act,gOf(it));
+    loadRep(formItems[active]?.reparacion);renderItems();scheduleDraft();return}
   if(f==="entregaFecha"){const q=card.querySelector('[data-f="entregaQuien"]');if(e.target.value&&!q.value)q.value=store.get("ultimoQuien")||(card.querySelector('[data-f="inspectores"]').value.split(",")[0]||"").trim();updateTermHint()}
   if(e.target.dataset.zsno!=null){syncCards();const it=formItems[i],a=e.target.dataset.zsno,S_=new Set(it.zsNo||[]);if(e.target.checked)S_.delete(a);else S_.add(a);it.zsNo=[...S_];refreshZs(i,true);refreshFotos(i);scheduleDraft();return}
   if(e.target.dataset.zstec!=null||e.target.dataset.zstecs!=null){syncCards();refreshZs(i,true);refreshPl(i);scheduleDraft();return}
@@ -3008,7 +3017,7 @@ $("itemsBox").addEventListener("change",e=>{const f=e.target.dataset.f, card=e.t
     if(v==="__otro"){const n=(prompt("Iniciales del soldador")||"").trim().toUpperCase();if(!n){e.target.value="";return}v=n}
     it.soldadores={...(it.soldadores||{})};
     const put=(id,pos,val)=>{const p=String(it.soldadores[id]||"").split("/").map(x=>x.trim());p[pos]=val;it.soldadores[id]=p.filter((x,k)=>k<2).map(x=>x||"").join("/").replace(/\/$/,"")};
-    if(e.target.dataset.sall)juntasDe(it.reparacion,tipoAForm(),it).filter(j=>j.tipo==="long").forEach(j=>put(j.id,0,v));else put(e.target.dataset.sj,+e.target.dataset.sp,v);
+    if(e.target.dataset.sall)juntasDe(it.reparacion,tipoAIt(it),it).filter(j=>j.tipo==="long").forEach(j=>put(j.id,0,v));else put(e.target.dataset.sj,+e.target.dataset.sp,v);
     refreshSold(i);scheduleDraft();return}
   if(e.target.dataset.pl){const it=formItems[i];it.planes={...(it.planes||{}),[e.target.dataset.pl]:e.target.value};if(e.target.value)store.set("ultimoPlan_"+e.target.dataset.pl,e.target.value);refreshPl(i)}
 });
@@ -3032,9 +3041,9 @@ $("iCons").addEventListener("input",()=>{if(!$("drawWrap").hidden)updateDrawing(
 $("iTipoRep").addEventListener("change",()=>{
   syncCards();commitRep();
   // cambia el esquema de las actividades que no tienen o que aún tienen el sugerido por el tipo anterior
-  formItems.forEach(it=>{const cur=it.reparacion?.tipo, prev=defaultRep(it.act,lastG);
+  formItems.forEach(it=>{if((+it.cam||1)!==1)return;const cur=it.reparacion?.tipo, prev=defaultRep(it.act,lastG);
     if(!cur||(prev&&cur===prev.tipo&&(!prev.tipoCamisa||prev.tipoCamisa===it.reparacion.tipoCamisa)))it.reparacion=defaultRep(it.act)});
-  lastG=$("iTipoRep").value;
+  lastG=$("iTipoRep").value;refreshCam();
   formItems.forEach((it,i)=>refreshZs(i,true));
   loadRep(formItems[active]?.reparacion);renderItems();
 });
