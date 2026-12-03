@@ -426,7 +426,7 @@ fieldset,.items,.itcard,.itcard .f,.fgrp,.fotobox,.repslot,#repBox,#drawWrap,.dr
         <label class="f"><span class="label">Material tubería existente</span><select class="field" id="iMatTub"></select></label>
         <div class="f" style="grid-column:1/-1"><span class="label">Fotos de ubicación (de aquí salen las coordenadas del estampado)</span>
           <div class="ubigrid" data-fo="P" id="ubiBox"></div></div>
-        <div class="f"><label class="f"><span class="label">Coordenadas en campo (sitio)</span><input class="field mono" id="iCoord" inputmode="text" placeholder="Se llena con la foto de campo" autocomplete="off"></label><button class="btn small" type="button" id="btnLeerC" hidden>📍 Leer de la foto</button><button class="btn small" type="button" id="btnGpsC" hidden>📍 Tomar coordenada aquí</button></div>
+        <div class="f"><label class="f"><span class="label">Coordenadas en campo (sitio)</span><input class="field mono" id="iCoord" inputmode="text" placeholder="Se llena con la foto de campo" autocomplete="off"></label><button class="btn small" type="button" id="btnLeerC" hidden>📍 Leer de la foto</button><button class="btn small" type="button" id="btnGpsC" hidden>📍 Tomar coordenada aquí</button><span style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><button class="btn small" type="button" id="btnMapaC">🛰 Mapa satelital de la coordenada</button><select class="field" id="selMapaZ" style="width:auto;padding:4px 6px" aria-label="Distancia del mapa"><option value="12">Lejos (región)</option><option value="14" selected>Medio</option><option value="16">Cerca (sitio)</option></select></span></div>
         <div class="f"><label class="f"><span class="label">Coordenadas en patio</span><input class="field mono" id="iCoordPatio" inputmode="text" placeholder="Se llena con la foto de patio" autocomplete="off"></label><button class="btn small" type="button" id="btnLeerP" hidden>📍 Leer de la foto</button><button class="btn small" type="button" id="btnGpsP" hidden>📍 Tomar coordenada aquí</button></div>
       </div>
     </fieldset>
@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v137";
+const LOCAL=!!window.__LOCAL;const APPV="v138";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2412,7 +2412,35 @@ function gpsA(campo){
     e=>{box.placeholder="";toast(e.code===1?"Dele permiso de ubicación a la app.":"No se obtuvo el GPS. Salga a cielo abierto e intente otra vez.")},
     {enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
-$("btnGpsC").addEventListener("click",()=>gpsA("iCoord"));$("btnGpsP").addEventListener("click",()=>gpsA("iCoordPatio"));
+$("btnGpsC").addEventListener("click",()=>gpsA("iCoord"));
+// mapa satelital (Esri World Imagery) con pin rojo y la coordenada en grados-minutos-segundos, para "Ubicación geográfica"
+const dmsTxt=(v,pos,neg)=>{const a=Math.abs(v),d=Math.floor(a),mf=(a-d)*60,m=Math.floor(mf),sg=(mf-m)*60;return`${d}°${m}'${sg.toFixed(3).replace(/\.?0+$/,"")}"${v<0?neg:pos}`};
+async function mapaSatelital(c,z){const W=1200,H=1600,n=256*2**z,s=Math.sin(c.lat*Math.PI/180);
+  const px=(c.lon+180)/360*n,py=(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n,x0=px-W/2,y0=py-H/2;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.fillStyle="#2b3a2b";g.fillRect(0,0,W,H);
+  const img=u=>new Promise(ok=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>ok(im);im.onerror=()=>ok(null);im.src=u});
+  const capa=async svc=>{const js=[];for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++)for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++){const t=2**z,xx=((tx%t)+t)%t;
+      js.push(img(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/${z}/${ty}/${xx}`).then(im=>{if(im)g.drawImage(im,tx*256-x0,ty*256-y0)}))}
+    await Promise.all(js)};
+  await capa("World_Imagery");await capa("Reference/World_Boundaries_and_Places");
+  // pin
+  const cx=W/2,cy=H/2;g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=6;g.fillStyle="#e53935";g.beginPath();g.arc(cx,cy-50,30,Math.PI*0.85,Math.PI*0.15);g.lineTo(cx,cy);g.closePath();g.fill();g.restore();
+  g.fillStyle="#fff";g.beginPath();g.arc(cx,cy-50,10,0,7);g.fill();
+  // coordenada sobre el pin
+  const tx=`${dmsTxt(c.lat,"N","S")} ${dmsTxt(c.lon,"E","W")}`;g.font="bold 34px Arial, sans-serif";g.textAlign="center";g.textBaseline="bottom";g.lineJoin="round";
+  g.lineWidth=7;g.strokeStyle="rgba(0,0,0,.75)";g.strokeText(tx,cx,cy-92);g.fillStyle="#fff";g.fillText(tx,cx,cy-92);
+  // escala
+  const mpp=156543.03392*Math.cos(c.lat*Math.PI/180)/2**z,obj=W*0.22*mpp,p10=10**Math.floor(Math.log10(obj)),paso=[1,2,5,10].map(k=>k*p10).filter(v=>v<=obj).pop(),lp=paso/mpp;
+  const ex=W-40-lp,ey=H-48;g.fillStyle="rgba(0,0,0,.55)";g.fillRect(ex-14,ey-44,lp+28,62);g.strokeStyle="#fff";g.lineWidth=4;g.beginPath();g.moveTo(ex,ey-12);g.lineTo(ex,ey);g.lineTo(ex+lp,ey);g.lineTo(ex+lp,ey-12);g.stroke();
+  g.font="bold 24px Arial, sans-serif";g.fillStyle="#fff";g.textBaseline="bottom";g.fillText(paso>=1000?`${paso/1000} km`:`${paso} m`,ex+lp/2,ey-10);
+  g.font="18px Arial, sans-serif";g.textAlign="left";g.textBaseline="bottom";g.lineWidth=4;g.strokeStyle="rgba(0,0,0,.7)";const at="Imágenes: Esri, Maxar, Earthstar Geographics";g.strokeText(at,16,H-14);g.fillStyle="#fff";g.fillText(at,16,H-14);
+  return new Promise((ok,no)=>{try{cv.toBlob(b=>b?ok(b):no(new Error("vacío")),"image/jpeg",0.9)}catch(e){no(e)}})}
+$("btnMapaC").addEventListener("click",async()=>{let c=parseCoord($("iCoord").value)||parseCoord($("iCoordPatio").value);
+  if(!c){const v=prompt("Coordenada (decimal o como sale en la foto, p. ej. 4°49'2.265\"N 72°48'11.69\"W)")||"";c=coordDeTexto(v)||parseCoord(v);if(!c){if(v)toast("No entendí esa coordenada.");return}}
+  const b=$("btnMapaC");b.disabled=true;const t0=b.textContent;b.textContent="Armando el mapa…";
+  try{const bl=await mapaSatelital(c,+$("selMapaZ").value+1);const cons=($("iCons").value.trim()||"punto").replace(/[^\w-]+/g,"_");
+    await downloads.save({filename:`Ubicacion_geografica_${cons}.jpg`,data:bl});toast("Mapa listo: péguelo como foto de Ubicación geográfica.")}
+  catch(e){toast("No pude armar el mapa. Revise la señal de internet e intente de nuevo.")}finally{b.disabled=false;b.textContent=t0}});$("btnGpsP").addEventListener("click",()=>gpsA("iCoordPatio"));
 if(LOCAL){$("btnGpsC").hidden=false;$("btnGpsP").hidden=false}
 // lee con Claude las coordenadas que vengan impresas (estampadas) en la foto
 let sampleNS;const sampleP=()=>sampleNS??=claude.use("sample").catch(()=>null);
