@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v138";
+const LOCAL=!!window.__LOCAL;const APPV="v139";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2543,7 +2543,7 @@ function defaultRep0(act,gg){
 function repSummaryHtml(it,i){
   const rep=it.reparacion?.tipo?{...it.reparacion,diametro:$("iDiam").value.trim()}:null;
   const h0=HORAS_LIG.includes(it.act)&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
-  return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${!rep&&conTec(it.act)&&!readOnly?`<p class="note" style="color:var(--bad,#b42318)">${gOf(it)?"Dibuje el esquema":`Falta el tipo de reparación de la camisa ${+it.cam||1} (${(+it.cam||1)>1?"en Camisas de este informe":"arriba, en Tipo de reparación"})`}: sin esquema no salen los soldadores ni las imágenes PAUT.</p>`:""}${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
+  return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${!rep&&conTec(it.act)&&!readOnly?`<p class="note" style="color:var(--bad,#b42318)">${gOf(it)?"Dibuje el esquema":`Falta el tipo de reparación de la camisa ${+it.cam||1} (${camN()>1?"en Camisas de este informe":"arriba, en Tipo de reparación"})`}: sin esquema no salen los soldadores ni las imágenes PAUT.</p>`:""}${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
 }
 function inspBoxHtml(v){
   const sel=inspList(v);
@@ -2561,14 +2561,18 @@ function setInsp(card,list){const h=card.querySelector('[data-f="inspectores"]')
 const camN=()=>+($("iNCam")?.value||1);
 function camBoxHtml(){const n=camN(),L=puntoF.camisas||[];if(n<2)return"";
   const o=(arr,v)=>`<option value="">—</option>`+arr.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
-  const g1=$("iTipoRep").value;return`${g1?"":`<p class="note" style="color:var(--bad,#b42318)">Camisa 1: falta escoger el Tipo de reparación arriba.</p>`}<p class="note">La camisa 1 usa el DR, tipo, espesor y material de arriba. En cada actividad escoja a qué camisa corresponde. Todo sale en un solo reporte e informe.</p>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
+  const g1=$("iTipoRep").value;return`<p class="note">En cada actividad escoja a qué camisa corresponde. Todo sale en un solo reporte e informe.</p>
+    <div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa 1 <span class="muted" style="text-transform:none;font-weight:400">(su DR es el de arriba)</span></span>
+    <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-cam1="iTipoRep"${g1?"":` style="border-color:#b42318"`}></select>${g1?"":`<span class="note" style="color:#b42318">Escoja el tipo de la camisa 1</span>`}</label>
+    <label class="f"><span class="label">Espesor de camisa (pulg)</span><select class="field mono" data-cam1="iEsp"></select></label>
+    <label class="f"><span class="label">Material de camisa</span><select class="field" data-cam1="iMat"></select></label></div>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
     return`<div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa ${q+2}</span>
     <label class="f"><span class="label">DR inicio de camisa</span><input class="field mono" data-camf="dr" data-k="${q}" value="${esc(c.dr||"")}" placeholder="Ej: 125712,35" autocomplete="off"></label>
     <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-camf="tipoReparacion" data-k="${q}">${o(TIPOS_REP,c.tipoReparacion)}</select></label>
     <label class="f"><span class="label">Espesor de camisa (pulg)</span><select class="field mono" data-camf="espesor" data-k="${q}">${o(ESPESORES,c.espesor)}</select></label>
     <label class="f"><span class="label">Material de camisa</span><select class="field" data-camf="material" data-k="${q}">${o(MATERIALES,c.material)}</select></label></div>`}).join("")}
 const camOpts=v=>{v=+v||1;return[...Array(Math.max(camN(),v))].map((_,q)=>`<option value="${q+1}"${q+1===v?" selected":""}>Camisa ${q+1}</option>`).join("")};
-function refreshCam(){const b=$("camBox");if(!b)return;b.innerHTML=camBoxHtml();b.hidden=camN()<2;b.querySelectorAll("input,select").forEach(el=>el.disabled=readOnly);
+function refreshCam(){const b=$("camBox");if(!b)return;b.innerHTML=camBoxHtml();b.querySelectorAll("[data-cam1]").forEach(sl=>{const o=$(sl.dataset.cam1);sl.innerHTML=o.innerHTML;sl.value=o.value});b.hidden=camN()<2;b.querySelectorAll("input,select").forEach(el=>el.disabled=readOnly);
   document.querySelectorAll("#itemsBox .camsel").forEach(l=>{l.hidden=camN()<2;const sl=l.querySelector("select");sl.innerHTML=camOpts(sl.value)})}
 function itemHtml(it,i){it=it||{};
   return `<div class="itcard${i===active?" active":""}" data-i="${i}" data-fo="${i}">
@@ -2812,6 +2816,8 @@ $("iPunto").addEventListener("change",updateTermHint);
 $("iTerm").addEventListener("input",updateTermHint);
 $("btnAddItem").addEventListener("click",addItem);
 $("iNCam").addEventListener("change",()=>{const n=camN();puntoF.camisas=(puntoF.camisas||[]).slice(0,n-1);while(puntoF.camisas.length<n-1)puntoF.camisas.push({});refreshCam();scheduleDraft()});
+$("camBox").addEventListener("change",e=>{const t=e.target.closest("[data-cam1]");if(!t||readOnly)return;const o=$(t.dataset.cam1);o.value=t.value;o.dispatchEvent(new Event("change",{bubbles:true}));o.dispatchEvent(new Event("input",{bubbles:true}));refreshCam();scheduleDraft()});
+["iEsp","iMat"].forEach(id=>$(id).addEventListener("change",()=>{if(camN()>1&&!document.activeElement?.closest?.("#camBox"))refreshCam()}));
 ["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];const prevG=puntoF.camisas[q]?.tipoReparacion||"";(puntoF.camisas[q]??={})[t.dataset.camf]=t.value.trim();
   if(t.dataset.camf==="tipoReparacion"&&ev==="change"){syncCards();commitRep();formItems.forEach(it=>{if((+it.cam||1)!==q+2)return;const cur=it.reparacion?.tipo,prev=defaultRep(it.act,prevG);
     if(!cur||(prev&&cur===prev.tipo&&(!prev.tipoCamisa||prev.tipoCamisa===it.reparacion.tipoCamisa)))it.reparacion=defaultRep(it.act,t.value)});loadRep(formItems[active]?.reparacion);renderItems()}
