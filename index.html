@@ -2125,7 +2125,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v147";
+const LOCAL=!!window.__LOCAL;const APPV="v148";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2782,7 +2782,7 @@ function updateDrawing(){
   updateLtCheck(rep);
   if(formItems[active]&&$("repBox").closest(".itcard")){formItems[active].reparacion=rep;
     {const a=formItems[active];const lig=x=>HORAS_LIG.includes(x.act)&&!x.repPropio;const esH=x=>x.act==="0H"||lig(x);
-      if(rep?.tipo&&esH(a)&&(a.act==="0H"||lig(a)))formItems.forEach((x,k)=>{if(x!==a&&esH(x)&&(!x.reparacion?.tipo||x.reparacion.tipo===rep.tipo)){x.reparacion=JSON.parse(JSON.stringify(rep));const c=$("itemsBox")?.querySelector(`.itcard[data-i="${k}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(x,k);clearTimeout(window["__rf"+k]);window["__rf"+k]=setTimeout(()=>{refreshFotos(k);refreshSold(k)},400)}})}if(formItems[active].act==="Ilícitas"&&rep?.tipo==="Ilícita")formItems.forEach(x=>{if(x!==formItems[active]&&x.reparacion?.tipo==="Ilícita"&&(x.act==="Zona sana"||x.act==="0H"))x.reparacion=JSON.parse(JSON.stringify(rep))});refreshZs(active);refreshH0(active);clearTimeout(window.__rfT);window.__rfT=setTimeout(()=>{refreshFotos(active);refreshSold(active)},400)}
+      if(rep?.tipo&&esH(a)&&(a.act==="0H"||lig(a)))formItems.forEach((x,k)=>{if(x!==a&&esH(x)&&(+x.cam||1)===(+a.cam||1)&&(!x.reparacion?.tipo||x.reparacion.tipo===rep.tipo)){x.reparacion=JSON.parse(JSON.stringify(rep));const c=$("itemsBox")?.querySelector(`.itcard[data-i="${k}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(x,k);clearTimeout(window["__rf"+k]);window["__rf"+k]=setTimeout(()=>{refreshFotos(k);refreshSold(k)},400)}})}if(formItems[active].act==="Ilícitas"&&rep?.tipo==="Ilícita")formItems.forEach(x=>{if(x!==formItems[active]&&(+x.cam||1)===(+formItems[active].cam||1)&&x.reparacion?.tipo==="Ilícita"&&(x.act==="Zona sana"||x.act==="0H"))x.reparacion=JSON.parse(JSON.stringify(rep))});refreshZs(active);refreshH0(active);clearTimeout(window.__rfT);window.__rfT=setTimeout(()=>{refreshFotos(active);refreshSold(active)},400)}
 }
 function updateTermHint(){
   const term=$("iPunto").value==="Terminado";
@@ -3563,7 +3563,7 @@ async function desviaciones(r,pqs){const d=[];
   {const o=otrosCons(r.consecutivo,r.pk,r.id);if(o.length)d.push(`Consecutivo ${r.consecutivo} repetido: también está en ${o.map(consTxt).join("; ")}. Corrígelo antes de enviar.`)}const items=ligarHoras(r.items||[]);const tipoA=r.tipoReparacion==="Camisa Tipo A";
   const h0=items.find(x=>x.act==="0H"&&x.reparacion?.tipo);
   // 0 h y 12 h con nombres distintos
-  (r.items||[]).filter(x=>HORAS_LIG.includes(x.act)&&x.reparacion?.tipo).forEach(x=>{if(!h0)return;const a=x.act.replace("H"," h");
+  (r.items||[]).filter(x=>HORAS_LIG.includes(x.act)&&x.reparacion?.tipo).forEach(x=>{const h0=items.find(y=>y.act==="0H"&&y.reparacion?.tipo&&(+y.cam||1)===(+x.cam||1));if(!h0)return;const a=x.act.replace("H"," h");
     if(x.repPropio)d.push(`${a} tiene esquema propio (no el de 0 h): los nombres de soldaduras pueden no coincidir con 0 h.`);
     else if(x.reparacion.tipo!==h0.reparacion.tipo)d.push(`${a} usa otro esquema (${x.reparacion.tipo}) que 0 h (${h0.reparacion.tipo}): revisa la nomenclatura de soldaduras.`)});
   // hojas de compañeros
