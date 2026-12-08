@@ -1019,6 +1019,7 @@ function drawRepair(rep,meta,P,compact){
       const tag=s.tag??("S"+s.n), pre=tag?tag+" ":"";
       shell(x,top1+hS-h,w,h,`${pre}CPS`,true);
       shell(x,top2,w,h,`${pre}CPI`,false);
+      if(!MB){const cc=bisCircDe(rep)[tag];if(cc)[[top1+hS-h],[top2]].forEach(([yy])=>{if(cc.izq!=null)L(x+3,yy+4,x+3,yy+h-4,{s:"#f08c00",sw:5});if(cc.der!=null)L(x+w-3,yy+4,x+w-3,yy+h-4,{s:"#f08c00",sw:5})})}
       if(!(REPMODE&&LTv&&secs.length===1)){T(x+w/2,top2+hS+22,s.cap||`Sección ${s.n}`,{s:13,w:700});
       T(x+w/2,top2+hS+38,(s.len?s.len+" "+u:"sin longitud")+(s.sobre&&!s.corto?" · sobre":"")+(s.nota?" · "+s.nota:""),{s:11,c:P.muted})}
       // camisa existente (gris, no inspeccionada) junto a la sobre camisa
@@ -1031,7 +1032,7 @@ function drawRepair(rep,meta,P,compact){
       if(MB){const hayNo=(rep.mbNo||[]).length;S.push(`<g data-fijo="135">`);R(20,62,32,16,{f:"#e3f4e6",s:"#2e9e4f",sw:2.2});T(58,74,hayNo?"Metal base inspeccionado MT fluorescente":"Metal base inspeccionado MT fluorescente (100 %)",{a:"start",s:12,w:600});
         if(hayNo){R(360,62,32,16,{f:"#e4e7e9",s:"#b5bcc0",sw:1.4});T(398,74,"No inspeccionado",{a:"start",s:12,w:600})}S.push(`</g>`)}else{
       S.push(`<g data-fijo="135">`);L(20,70,52,70,{s:P.l1,sw:3});T(58,74,"Biseles L1",{a:"start",s:12,w:600});
-      L(150,70,182,70,{s:P.l2,sw:3});T(188,74,"Biseles L2",{a:"start",s:12,w:600});S.push(`</g>`)}
+      L(150,70,182,70,{s:P.l2,sw:3});T(188,74,"Biseles L2",{a:"start",s:12,w:600});if(rep.bisCirc&&rep.tipoCamisa!=="cascota"){L(280,62,280,78,{s:"#f08c00",sw:5});T(292,74,"Biseles circunferenciales (extremos que van soldados)",{a:"start",s:12,w:600})}S.push(`</g>`)}
     }
     titulo=MB?"Metal base de la camisa · MT":"Biseles";
     if(rep.tipoCamisa==="anilloex")resumen=+rep.nAn===2?`Doble anillo + existente ${(rep.exTipo||"sobre anillos").toLowerCase()} ${exIzq?"a la izquierda":"a la derecha"} · A1 ${num(rep.largoAnillo)??"—"} · A2 ${num(rep.largoAnillo2)??"—"} · SC ${num(rep.largoSobre)??"—"} ${u}`:`Anillo + existente ${(rep.exTipo||"sobre anillos").toLowerCase()} ${exIzq?"a la izquierda":"a la derecha"} · anillo ${num(rep.largoAnillo)??"—"} ${u} · sobre camisa ${num(rep.largoSobre)??"—"} ${u}`;else
@@ -1382,8 +1383,9 @@ function buildBiseles(rep){
   const r=rep||{};
   $("repParams").innerHTML=`<label class="f"><span class="label">Tipo de camisa</span><select class="field" id="bTipo"><option value="directa">Directa</option><option value="puenteada">Puenteada (une 2 camisas existentes)</option><option value="anillos">Sobre anillos</option><option value="anilloex">Sobre anillo + camisa existente</option><option value="seccionada">Seccionada</option><option value="cascota">Cascota (ilícita) · bisel recto</option></select></label>
   <label class="f"><span class="label">Unidad de longitud</span><select class="field" id="bUni"><option>m</option><option>cm</option><option>mm</option><option>pulg</option></select></label>
+  <label class="f" style="grid-column:1/-1"><span class="label">Biseles inspeccionados</span><select class="field" id="bBC"><option value="no">Solo longitudinales</option><option value="si">Longitudinales y circunferenciales (extremos que llevan soldadura circunferencial)</option></select></label>
   <div id="bBody" style="grid-column:1/-1;min-width:0"></div><div id="bMB" style="grid-column:1/-1;min-width:0"></div>`;
-  $("bTipo").value=r.tipoCamisa||"seccionada";$("bUni").value=r.unidad||"cm";
+  $("bTipo").value=r.tipoCamisa||"seccionada";$("bUni").value=r.unidad||"cm";$("bBC").value=r.bisCirc===true?"si":"no";
   bisBody(r);
 }
 function bisBody(r){
@@ -1419,7 +1421,7 @@ function bisLens(ld,ls){
 }
 function readBiseles(){
   const v=x=>String(x??"").replace(",",".").trim();
-  const r={tipoCamisa:$("bTipo")?.value||"seccionada",unidad:$("bUni")?.value||"cm"};
+  const r={tipoCamisa:$("bTipo")?.value||"seccionada",unidad:$("bUni")?.value||"cm",bisCirc:$("bBC")?.value==="si"};
   if(r.tipoCamisa==="cascota"){r.nCas=nInt($("bNC")?.value,1,1,12);r.diamCas=[...document.querySelectorAll("#bCas [data-lc]")].map(i=>v(i.value)).slice(0,r.nCas)}
   else if(/^(directa|puenteada)$/.test(r.tipoCamisa)){r.largoCamisa=v($("bLC")?.value)}
   else if(r.tipoCamisa==="anillos"){r.nAn=+($("bNA")?.value||1);r.largoAnillo=v($("bLA")?.value);r.largoSobre=v($("bLS")?.value);if(r.nAn===2)r.largoAnillo2=v($("bLA2")?.value)}
@@ -1950,6 +1952,17 @@ const mmU=(v,u)=>{const n=parseFloat(String(v??"").replace(",","."));return isFi
 const armPz=rep=>{const d=nInt(rep?.directas,3,1,30),u=rep?.unidad||"cm",lg=rep?.largos||{};return piezasArm([...Array(d)].map((_,i)=>mmU(lg.dir?.[i],u)),[...Array(d-1)].map((_,i)=>mmU(lg.sob?.[i],u)))};
 const bisPz=rep=>{const nd=nInt(rep?.nDir,3,1,12),ns=nInt(rep?.nSob,nd-1,0,12),u=rep?.unidad||"cm";return piezasArm([...Array(nd)].map((_,i)=>mmU(rep.largosDir?.[i],u)),[...Array(ns)].map((_,i)=>mmU(rep.largosSob?.[i],u)))};
 const pzNom=(P,k,i)=>P.find(p=>p.k===k&&p.i===i)?.nm||"";
+// biseles circunferenciales: extremos de cada pieza que llevan soldadura circunferencial (las externas). {tag:{izq:f,der:f}}, f para π·(D + f·t)
+function bisCircDe(rep){const o={},put=(tag,lado,f)=>{(o[tag]??={})[lado]=f};const tc=rep?.tipoCamisa;if(!rep?.bisCirc||tc==="cascota")return o;
+  if(tc==="directa"){put("","izq",2);put("","der",2)}
+  else if(tc==="puenteada"){put("","izq",4);put("","der",4)}
+  else if(tc==="anillos"&&+rep.nAn===2){put("A1","izq",2);put("A2","izq",4);put("SC","izq",6);put("SC","der",6);put("A3","der",4);put("A4","der",2)}
+  else if(tc==="anillos"){put("A1","izq",2);put("SC","izq",4);put("SC","der",4);put("A2","der",2)}
+  else if(tc==="anilloex"){const izq=/arriba|izquierda/i.test(rep.exLado||""),a=izq?"der":"izq",b=izq?"izq":"der",dos=+rep.nAn===2,fx=/anillos/i.test(rep.exTipo||"Sobre anillos")?(dos?6:6):4;
+    put("A1",a,2);if(dos){put("A2",a,4);put("SC",a,6)}else put("SC",a,4);put("SC",b,fx)}
+  else{const nd=nInt(rep.nDir,3,1,12),ns=nInt(rep.nSob,nd-1,0,12),P=bisPz(rep);put(pzNom(P,"d",0),"izq",2);put(pzNom(P,"d",nd-1),"der",2);for(let i=0;i<ns;i++){put(pzNom(P,"s",i),"izq",4);put(pzNom(P,"s",i),"der",4)}}
+  return o}
+const bisCircLen=(f,pt)=>{const D=odOf(pt?.diametro??$("iDiam")?.value),t=num(pt?.espesor??$("iEsp")?.value);return D&&t!=null?Math.round(Math.PI*(D+f*t)*25.4/2):"-"};
 const armEx=rep=>/arriba|izquierda/i.test(rep?.exLado||"")?"izq":/abajo|derecha/i.test(rep?.exLado||"")?"der":"";
 // circunferenciales del armadillo en orden físico: L = extremo izquierdo, s{i}a / s{i}b = bordes de cada sobre, R = extremo derecho
 function armCirc(rep,tipoA){const d=nInt(rep?.directas,3,1,30),ex=armEx(rep),L=[];
@@ -2112,7 +2125,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v145";
+const LOCAL=!!window.__LOCAL;const APPV="v146";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -3521,6 +3534,7 @@ function bisRows(rep){const u=rep.unidad||"cm",mmv=v=>{const n=num(v);return n==
   else if(rep.tipoCamisa==="anillos"){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo));add("SC ",mmv(rep.largoSobre))}
   else if(rep.tipoCamisa==="anilloex"){add("A1 ",mmv(rep.largoAnillo));if(+rep.nAn===2)add("A2 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre))}
   else bisPz(rep).forEach(p=>add(`${p.nm} `,mmv(p.k==="d"?rep.largosDir?.[p.i]:rep.largosSob?.[p.i])))
+  {const cc=bisCircDe(rep),pt=typeof REP_PT!=="undefined"&&REP_PT?REP_PT:null;Object.entries(cc).sort((x,y)=>{const ix=t_=>{const k=out.findIndex(q=>q[0].startsWith(`Bisel ${t_?t_+" ":""}CPS`));return k<0?999:k};return ix(x[0])-ix(y[0])}).forEach(([tag,ls])=>["izq","der"].forEach(l=>{if(ls[l]==null)return;const len=bisCircLen(ls[l],pt);["CPS","CPI"].forEach(p_=>out.push([`Bisel ${tag?tag+" ":""}${p_} - Circ. ${l}.`,len]))}))}
   return out}
 // MT al metal base de la camisa: una fila por media caña (CPS / CPI) de cada sección, con su longitud en mm
 function mbRows(rep){const u=rep.unidad||"cm",mmv=v=>{const n=num(v);return n==null?"-":Math.round(n*(U2MM[u]||10))};const out=[];const add=(pre,len,tag=pre)=>["CPS","CPI"].forEach(p=>out.push([`${pre}${p}`,len,`${tag}${p}`]));
@@ -3748,7 +3762,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
       await fotosEn(["12F.PT-BIS-CAM 2","12F.PT-BIS-CAM 6","12F.PT-BIS-CAM 7"],fotDe(it,"PT"),lugarIt)}
     else if(it.act==="Biseles"&&it!==bisCas&&it.reparacion?.tipo){const rep=it.reparacion;const filas=bisRows(rep).map(([id,len])=>[id,"N/A",len,"-","-","-",resultado(it),"-"]);
       const hs=await tabla(["12.PT-BIS-CAM 3","12.PT-BIS-CAM 4","12.PT-BIS-CAM 5","12.PT-BIS-CAM 1"],filas,["A","G","K","O","R","U","Z","AD"],()=>{});
-      for(const h of hs){await cabecera(h,it,`Observaciones: Se realizó la inspección por líquidos penetrantes a los biseles de la ${descCamisa(r,repCam||rep)}${it.novedad?"":", en los cuales no se identificaron indicaciones relevantes causales de rechazo"}.${obsIt(it)}`,true,rep);C(h,"AF13",num(r.espesor));ponEq(h,EQ_PT,equipo(it,"PT"))}
+      for(const h of hs){await cabecera(h,it,`Observaciones: Se realizó la inspección por líquidos penetrantes a los biseles ${rep.bisCirc?"longitudinales y circunferenciales ":"longitudinales "}de la ${descCamisa(r,repCam||rep)}${it.novedad?"":", en los cuales no se identificaron indicaciones relevantes causales de rechazo"}.${obsIt(it)}`,true,rep);C(h,"AF13",num(r.espesor));ponEq(h,EQ_PT,equipo(it,"PT"))}
       await fotosEn(["12F.PT-BIS-CAM 2","12F.PT-BIS-CAM 6","12F.PT-BIS-CAM 7"],fot("PT"),lugarIt)}
     if(it.act==="MT metal base camisa"&&it.reparacion?.tipo){const rep=it.reparacion;let hMT="4.MT-ZS cam2";const n=usoMTZS++;
       if(n){hMT=`4.MT-ZS cam2 #${n+1}`;if(!hoja[hMT]){await clonarHoja("4.MT-ZS cam2",hMT);if(AREA_FOTOS["4.MT-ZS cam2"])AREA_FOTOS[hMT]=AREA_FOTOS["4.MT-ZS cam2"]}}
