@@ -2125,7 +2125,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v148";
+const LOCAL=!!window.__LOCAL;const APPV="v149";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -3664,14 +3664,16 @@ async function generarReporte(r,modo){
 const obsTxt0=(it,que)=>`Observaciones: ${que}${it.novedad?"":", en las cuales no se identificaron indicaciones relevantes causales de rechazo, por lo tanto se encuentran aceptadas bajo el código de construcción API 1104"}.${obsIt(it)}`;
   const resultado=it=>it.novedad?"Ver obs.":"OK";
   // llena una tabla repartiendo filas en las hojas disponibles (cada hoja tiene ~14 filas)
+  // identificaciones largas (p. ej. "Bisel A1 CPS - Circ. izq."): texto ajustado y fila más alta para que se lean completas
+  const AJ={};const ajustar=(h,ref,v)=>{if(typeof v==="string"&&v.length>16)(AJ[h]??={})[ref]=v.length>34?3:2};
   async function tabla(nombres,filas,cols,cab){const usadas=[];let i=0;
     for(const h of nombres){if(!hoja[h]||!ANCLAS_REP[h]?.tabla)continue;const t=ANCLAS_REP[h].tabla;const r0=t.hdr+3,r1=t.obs-1;if(i>=filas.length&&usadas.length)break;
-      for(let rr=r0;rr<=r1;rr++){const f=filas[i++]||cols.map(()=>"-");cols.forEach((c,k)=>C(h,c+rr,f[k]))}
+      for(let rr=r0;rr<=r1;rr++){const f=filas[i++]||cols.map(()=>"-");cols.forEach((c,k)=>C(h,c+rr,f[k]));ajustar(h,cols[0]+rr,f[0])}
       usadas.push(h);visibles.add(h);cab(h,usadas.length)}
     // más juntas que filas en la plantilla (camisas largas): se copia la última hoja de la tabla
     const ult=nombres.filter(h=>hoja[h]&&ANCLAS_REP[h]?.tabla).at(-1);let k=2;
     while(ult&&i<filas.length&&k<40){let nn=`${ult} (${k++})`;if(nn.length>31)nn=`${ult.slice(0,31-` (${k-1})`.length)} (${k-1})`;if(!hoja[nn])await clonarHoja(ult,nn);
-      const t=ANCLAS_REP[ult].tabla;for(let rr=t.hdr+3;rr<=t.obs-1;rr++){const f=filas[i++]||cols.map(()=>"-");cols.forEach((c,q)=>C(nn,c+rr,f[q]))}
+      const t=ANCLAS_REP[ult].tabla;for(let rr=t.hdr+3;rr<=t.obs-1;rr++){const f=filas[i++]||cols.map(()=>"-");cols.forEach((c,q)=>C(nn,c+rr,f[q]));ajustar(nn,cols[0]+rr,f[0])}
       usadas.push(nn);visibles.add(nn);cab(nn,usadas.length)}
     return usadas}
   // páginas de fotos: si no alcanzan las de la plantilla, se copia la última hoja de fotos (solo su página de fotos)
@@ -3879,7 +3881,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const extHojas=new Set(),medExt=new Map();let pqN=0;
   // reportes independientes de un compañero (p. ej. la cascota): van juntos, primero, en su propio orden, sin cambiar sus datos ni su esquema
   const indepExt=n=>/CASCOTA|\bCAS(C|CO)?\b/i.test(n);
-  const ordenTipo=n=>{const m=n.match(/ C(\d)$/);const v=ordenTipo0(m?n.slice(0,-m[0].length):n);return!m||v===0||v>=999?v:Math.floor(v)+0.6+m[1]*0.03+(v%1?0.01:0)};
+  const ordenTipo=n=>{const m=n.match(/ C(\d)$/);const v=ordenTipo0(m?n.slice(0,-m[0].length):n);return!m||v===0||v>=999?v:200+(+m[1])+v/1000};
   const ordenTipo0=n=>{const u=n.toUpperCase();if(u==="MATRIZ1")return 0;if(indepExt(n)){const m=n.match(/^\s*(\d+)(?:[.,](\d+))?/);return 1+(m?(+m[1]+(m[2]?+m[2]/10:0))/100:0.5)}if(/ANEX/.test(u))return 999;const h12=/12\s*H|-12\b|1-12|12H/.test(u)?100:0;const f=/^\d+F\.| F\d+$/.test(n)?0.5:0;
     if(/SC-ZS|SCAN\s*C/.test(u))return 10+f;if(/SCAN\s*A|ESPESOR/.test(u))return 12+f;if(/MT-ZS|METAL\s*BASE|MT-TN/.test(u))return 20+f;if(/BIS/.test(u))return 30+f;
     if(/PAUT/.test(u))return h12+(/CIRC|\bC-|SOLD C|CIRC/.test(u)?60:70)+f;if(/\bPT|PT-|PT\./.test(u))return h12+40+f;if(/\bMT|MT-|MT\./.test(u))return h12+50+f;return 500};
@@ -3992,6 +3994,20 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const hojaDibujo={};for(const[h,f]of Object.entries(hoja)){const rn=`xl/worksheets/_rels/${f}.xml.rels`;if(E[rn]||extra[rn]){const m=(extra[rn]??await txt(rn)).match(/Target="\.\.\/drawings\/(drawing\d+\.xml)"/);if(m)hojaDibujo[h]=m[1]}}
   const nuevas={...extra},medios=[],medUsado=new Map();let n=0;
   for(const[h,cs]of Object.entries(celdas)){const fn=`xl/worksheets/${hoja[h]}.xml`;if(!E[fn]&&nuevas[fn]==null)continue;let x=nuevas[fn]??await txt(fn);for(const[k,v]of Object.entries(cs))x=setCelda(x,k,v);nuevas[fn]=x}
+  if(Object.keys(AJ).length){let st=nuevas["xl/styles.xml"]??await txt("xl/styles.xml");const mapa={};
+    const xfs=st.match(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/);const lista=xfs?[...xfs[1].matchAll(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)].map(m=>m[0]):[];const nuevos=[];
+    const conWrap=i=>{if(mapa[i]!=null)return mapa[i];let xf=lista[i]||'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>';
+      if(/<alignment\b/.test(xf))xf=xf.replace(/<alignment\b([^>]*?)\s*(\/?)>/,(m0,a,sl)=>`<alignment${a.replace(/\s(wrapText|shrinkToFit)="[^"]*"/g,"")} wrapText="1"${/vertical=/.test(a)?"":' vertical="center"'}${sl?"/":""}>`);
+      else xf=xf.endsWith("/>")?xf.slice(0,-2)+' applyAlignment="1"><alignment wrapText="1" vertical="center" horizontal="center"/></xf>':xf.replace(/>/,' applyAlignment="1">').replace("</xf>",'<alignment wrapText="1" vertical="center" horizontal="center"/></xf>');
+      nuevos.push(xf);return mapa[i]=lista.length+nuevos.length-1};
+    for(const[h,refs]of Object.entries(AJ)){const fn=`xl/worksheets/${hoja[h]}.xml`;let x=nuevas[fn]??(E[fn]?await txt(fn):null);if(x==null)continue;
+      const defH=+(x.match(/defaultRowHeight="([\d.]+)"/)||[])[1]||15;
+      for(const[ref,n]of Object.entries(refs)){const re=new RegExp(`<c r="${ref}"([^>]*?)(/?)>`);const m=x.match(re);if(!m)continue;const s0=+((m[1].match(/\ss="(\d+)"/)||[])[1]||0),s1=conWrap(s0);
+        const at=/\ss="\d+"/.test(m[1])?m[1].replace(/\ss="\d+"/,` s="${s1}"`):m[1]+` s="${s1}"`;x=x.slice(0,m.index)+`<c r="${ref}"${at}${m[2]}>`+x.slice(m.index+m[0].length);
+        const row=ref.match(/\d+/)[0];x=x.replace(new RegExp(`<row r="${row}"([^>]*?)(/?)>`),(m0,a,sl)=>{const h0=+((a.match(/\sht="([\d.]+)"/)||[])[1]||defH),h1=Math.max(h0,Math.round(defH*n*0.95*10)/10);
+          return`<row r="${row}"${a.replace(/\s(ht|customHeight)="[^"]*"/g,"")} ht="${h1}" customHeight="1"${sl}>`})}
+      nuevas[fn]=x}
+    if(nuevos.length&&xfs){const n0=+((st.match(/<cellXfs[^>]*count="(\d+)"/)||[])[1]||lista.length);st=st.replace(/<cellXfs([^>]*)>([\s\S]*?)<\/cellXfs>/,(m0,a,b)=>`<cellXfs${a.replace(/count="\d+"/,`count="${n0+nuevos.length}"`)}>${b}${nuevos.join("")}</cellXfs>`);nuevas["xl/styles.xml"]=st}}
   for(const[h,ps]of Object.entries(fotos)){const d=hojaDibujo[h];if(!d)continue;const dn="xl/drawings/"+d,rn="xl/drawings/_rels/"+d+".rels";
     let x=nuevas[dn]??await txt(dn);
     // la imagen de barrido de la plantilla se quita para que no asome detrás de la nueva
