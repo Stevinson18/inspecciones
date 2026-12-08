@@ -887,7 +887,7 @@ function drawRepair(rep,meta,P,compact){
     const nW=welds.length;
     titulo="Camisa armadillo (seccionada)";DL=sinComp?" (extremos de la camisa)":" (C1 a C2)";resumen=`${d} ${d===1?"directa":"directas"} + ${s} ${s===1?"sobrecamisa":"sobrecamisas"}${nW?` · soldaduras C1–C${nW}`:""}${EX?` · camisa existente ${EX==="izq"?"a la izquierda":"a la derecha"}`:""}`;
   } else if(tipo==="Camisa sobre anillos"&&rep.dobles===true){
-    // anillo directo (A1 / A4) sobre el tubo, anillo sobre anillo (A2 / A3) encima de él y la sobre camisa sobre los A2 / A3. C1 a C6 de izquierda a derecha
+    // anillos en orden de montaje y de flujo: directos A1 (izq.) y A2 (der.) sobre el tubo, luego A3 sobre A1 y A4 sobre A2 y la sobre camisa sobre los A2 / A3. C1 a C6 de izquierda a derecha
     const l1=LN(lg.an?.[0]),l2=LN(lg.an2?.[0]),ls=LN(lg.sc?.[0]),known=!!(l1&&l2&&ls);
     const SC=known?ls:2.6,A2=Math.max(known?l2:0.55,SC*0.14),A1=Math.max(known?l1:1,A2+SC*0.14);
     // la sobre camisa tapa 45 % de cada A2; el A2 termina donde termina el A1 (lado de la sobre camisa)
@@ -900,13 +900,13 @@ function drawRepair(rep,meta,P,compact){
     box(0,SC,hS);sm(0,SC);
     if(!compact){const cyL=cy-hS/2-6,f=v=>v?` · ${v} ${U}`:"";
       const m1=(X(lA1[0])+X(lA2[0]))/2,m2=(X(lA2[0])+X(0))/2,m3=(X(SC)+X(rA2[1]))/2,m4=(X(rA2[1])+X(rA1[1]))/2,mS=X(SC/2);
-      [[m1,"A1"],[m2,"A2"],[m3,"A3"],[m4,"A4"]].forEach(([x,n])=>{T(x,cy-13,n+"L1",{s:10,w:700});T(x,cy+25,n+"L2",{s:10,c:P.muted})});
+      [[m1,"A1"],[m2,"A3"],[m3,"A4"],[m4,"A2"]].forEach(([x,n])=>{T(x,cy-13,n+"L1",{s:10,w:700});T(x,cy+25,n+"L2",{s:10,c:P.muted})});
       T(mS,cy-13,"SC L1",{s:12,w:700});T(mS,cy+25,"SC L2",{s:12,c:P.muted});
-      T(X(lA1[0])-4,cy-h1/2-6,"C1",{a:"end",s:13,w:700,c:P.bad});T(X(lA2[0])-2,cy-h2/2-6,"C2",{a:"end",s:13,w:700,c:P.bad});T(X(0),cyL,"C3",{s:13,w:700,c:P.bad});
-      T(X(SC),cyL,"C4",{s:13,w:700,c:P.bad});T(X(rA2[1])+2,cy-h2/2-6,"C5",{a:"start",s:13,w:700,c:P.bad});T(X(rA1[1])+4,cy-h1/2-6,"C6",{a:"start",s:13,w:700,c:P.bad});
+      T(X(lA1[0])-4,cy-h1/2-6,"C1",{a:"end",s:13,w:700,c:P.bad});T(X(lA2[0])-2,cy-h2/2-6,"C3",{a:"end",s:13,w:700,c:P.bad});T(X(0),cyL,"C5",{s:13,w:700,c:P.bad});
+      T(X(SC),cyL,"C6",{s:13,w:700,c:P.bad});T(X(rA2[1])+2,cy-h2/2-6,"C4",{a:"start",s:13,w:700,c:P.bad});T(X(rA1[1])+4,cy-h1/2-6,"C2",{a:"start",s:13,w:700,c:P.bad});
       T(mS,cy+hS/2+18,"Sobre camisa"+(known?f(ls):""),{s:11,c:P.muted});
-      T((m1+m2)/2,cy+hS/2+18,"A1 directo"+(known?f(l1):""),{s:10,c:P.muted});T((m1+m2)/2,cy+hS/2+32,"A2 sobre A1"+(known?f(l2):""),{s:10,c:P.muted});
-      T((m3+m4)/2,cy+hS/2+18,"A4 directo"+(known?f(l1):""),{s:10,c:P.muted});T((m3+m4)/2,cy+hS/2+32,"A3 sobre A4"+(known?f(l2):""),{s:10,c:P.muted});
+      T((m1+m2)/2,cy+hS/2+18,"A1 directo"+(known?f(l1):""),{s:10,c:P.muted});T((m1+m2)/2,cy+hS/2+32,"A3 sobre A1"+(known?f(l2):""),{s:10,c:P.muted});
+      T((m3+m4)/2,cy+hS/2+18,"A2 directo"+(known?f(l1):""),{s:10,c:P.muted});T((m3+m4)/2,cy+hS/2+32,"A4 sobre A2"+(known?f(l2):""),{s:10,c:P.muted});
       flow(W/2,cy+hS/2+50,P.zs)}
     titulo="Camisa sobre anillos dobles";DL=" (C1 a C6)";resumen="Anillo sobre anillo a cada lado + sobre camisa · soldaduras C1–C6";
   } else if(tipo==="Camisa sobre anillos"||tipo==="Camisa sobre anillos sobre venteo"){
@@ -981,7 +981,7 @@ function drawRepair(rep,meta,P,compact){
       const fila=dos?[a1,a2,sc]:[a1,sc];secs=exIzq?fila.reverse():fila;
     } else if(rep.tipoCamisa==="anillos"&&+rep.nAn===2){
       const ad=num(rep.largoAnillo),as=num(rep.largoAnillo2);
-      secs=[{n:1,tag:"A1",cap:"Anillo 1",sobre:false,corto:1,len:ad},{n:2,tag:"A2",cap:"Anillo 2",sobre:true,corto:1,len:as},{n:5,tag:"SC",cap:"Sobre camisa",sobre:true,len:num(rep.largoSobre)},{n:3,tag:"A3",cap:"Anillo 3",sobre:true,corto:1,len:as},{n:4,tag:"A4",cap:"Anillo 4",sobre:false,corto:1,len:ad}];
+      secs=[{n:1,tag:"A1",cap:"Anillo 1",sobre:false,corto:1,len:ad},{n:3,tag:"A3",cap:"Anillo 3",sobre:true,corto:1,len:as},{n:5,tag:"SC",cap:"Sobre camisa",sobre:true,len:num(rep.largoSobre)},{n:4,tag:"A4",cap:"Anillo 4",sobre:true,corto:1,len:as},{n:2,tag:"A2",cap:"Anillo 2",sobre:false,corto:1,len:ad}];
     } else if(rep.tipoCamisa==="anillos"){
       secs=[{n:1,tag:"A1",cap:"Anillo 1",sobre:false,len:num(rep.largoAnillo)},{n:3,tag:"SC",cap:"Sobre camisa",sobre:true,len:num(rep.largoSobre)},{n:2,tag:"A2",cap:"Anillo 2",sobre:false,len:num(rep.largoAnillo)}];
     } else if(/^(directa|puenteada)$/.test(rep.tipoCamisa)){
@@ -1350,7 +1350,7 @@ function renderLens(unit,lg){
     h+=`<p class="note" style="grid-column:1/-1">Cada pieza de menos de 300 mm se nombra anillo (A1, A2…) y la de 300 mm o más sección (S1, S2…), de izquierda a derecha. C1 es la primera circunferencial de la izquierda, C2 la otra junta directa al tubo y las demás siguen de izquierda a derecha.</p>`;
     for(let i=0;i<d;i++)h+=inp("dir",i,`Directa ${i+1} (${i===0?"extremo izq.":i===d-1?"extremo der.":"entre sobres"})`,lg.dir?.[i]);
     for(let i=0;i<d-1;i++)h+=inp("sob",i,`Sobre ${i+1} (entre directa ${i+1} y ${i+2})`,lg.sob?.[i]);}
-  else if(tipo.startsWith("Camisa sobre anillos")){if(tipo==="Camisa sobre anillos"&&$("rp_dobles")?.value==="si"){h+=inp("an",0,"Anillo directo (A1 y A4, sobre el tubo)",lg.an?.[0]);h+=inp("an2",0,"Anillo sobre anillo (A2 y A3)",lg.an2?.[0])}else h+=inp("an",0,"Cada anillo",lg.an?.[0]);h+=inp("sc",0,"Sobre camisa",lg.sc?.[0])}
+  else if(tipo.startsWith("Camisa sobre anillos")){if(tipo==="Camisa sobre anillos"&&$("rp_dobles")?.value==="si"){h+=inp("an",0,"Anillo directo (A1 y A2, sobre el tubo)",lg.an?.[0]);h+=inp("an2",0,"Anillo sobre anillo (A3 y A4)",lg.an2?.[0])}else h+=inp("an",0,"Cada anillo",lg.an?.[0]);h+=inp("sc",0,"Sobre camisa",lg.sc?.[0])}
   else if(tipo==="Camisa directa"){h+=inp("cd",0,"Longitud de la camisa",lg.cd?.[0]);const nc=nInt($("rp_capas")?.value,0,0,3);for(let k=0;k<nc;k++)h+=inp("sup",k,`Sobrecamisa ${k+1} (encima)`,lg.sup?.[k])}
   else if(tipo==="Camisa sobre anillo y camisa existente"){h+=inp("sc",0,"Sobre camisa",lg.sc?.[0]);h+=inp("a1",0,"Anillo 1 (sobre el tubo)",lg.a1?.[0]);h+=inp("ex",0,"Camisa existente a la vista",lg.ex?.[0])}
   else if(tipo==="Camisa doble anillo sobre existente"){h+=inp("sc",0,"Sobre camisa",lg.sc?.[0]);h+=inp("a2",0,"Anillo 2 (sobre anillo 1)",lg.a2?.[0]);h+=inp("a1",0,"Anillo 1 (sobre el tubo)",lg.a1?.[0]);h+=inp("ex",0,"Camisa existente a la vista",lg.ex?.[0])}
@@ -1398,7 +1398,7 @@ function bisBody(r){
     const dos=+r?.nAn===2;
     b.innerHTML=`<div class="grid3"><label class="f"><span class="label">Anillos nuevos</span><select class="field" id="bNA"><option value="1"${dos?"":" selected"}>1 anillo</option><option value="2"${dos?" selected":""}>2 anillos (A2 sobre A1)</option></select></label><label class="f"><span class="label">${dos?"Anillo 1 (directo)":"Longitud del anillo"}</span><input class="field mono" id="bLA" inputmode="decimal" value="${esc(r?.largoAnillo??"")}"></label>${dos?`<label class="f"><span class="label">Anillo 2 (sobre A1)</span><input class="field mono" id="bLA2" inputmode="decimal" value="${esc(r?.largoAnillo2??"")}"></label>`:""}<label class="f"><span class="label">Longitud de la sobre camisa</span><input class="field mono" id="bLS" inputmode="decimal" value="${esc(r?.largoSobre??"")}"></label><label class="f"><span class="label">Camisa existente</span><select class="field" id="bET">${["Sobre anillos","Seccionada","Directa"].map(o=>`<option${(r?.exTipo||"Sobre anillos")===o?" selected":""}>${o}</option>`).join("")}</select></label><label class="f"><span class="label">¿A qué lado queda la camisa existente?</span><select class="field" id="bEL"><option${/arriba|izquierda/i.test(r?.exLado||"")?"":" selected"}>Aguas abajo (derecha)</option><option${/arriba|izquierda/i.test(r?.exLado||"")?" selected":""}>Aguas arriba (izquierda)</option></select></label></div>`;
   } else if($("bTipo").value==="anillos"&&+r?.nAn===2){
-    b.innerHTML=`<div class="grid2"><label class="f"><span class="label">Anillos a cada lado</span><select class="field" id="bNA"><option value="1">1 anillo</option><option value="2" selected>2 anillos (anillo sobre anillo)</option></select></label><label class="f"><span class="label">Anillo directo (A1 y A4)</span><input class="field mono" id="bLA" inputmode="decimal" value="${esc(r?.largoAnillo??"")}"></label><label class="f"><span class="label">Anillo sobre anillo (A2 y A3)</span><input class="field mono" id="bLA2" inputmode="decimal" value="${esc(r?.largoAnillo2??"")}"></label><label class="f"><span class="label">Longitud de la sobre camisa</span><input class="field mono" id="bLS" inputmode="decimal" value="${esc(r?.largoSobre??"")}"></label></div>`;
+    b.innerHTML=`<div class="grid2"><label class="f"><span class="label">Anillos a cada lado</span><select class="field" id="bNA"><option value="1">1 anillo</option><option value="2" selected>2 anillos (anillo sobre anillo)</option></select></label><label class="f"><span class="label">Anillo directo (A1 y A2)</span><input class="field mono" id="bLA" inputmode="decimal" value="${esc(r?.largoAnillo??"")}"></label><label class="f"><span class="label">Anillo sobre anillo (A3 sobre A1, A4 sobre A2)</span><input class="field mono" id="bLA2" inputmode="decimal" value="${esc(r?.largoAnillo2??"")}"></label><label class="f"><span class="label">Longitud de la sobre camisa</span><input class="field mono" id="bLS" inputmode="decimal" value="${esc(r?.largoSobre??"")}"></label></div>`;
   } else if($("bTipo").value==="anillos"){
     b.innerHTML=`<div class="grid2"><label class="f"><span class="label">Anillos a cada lado</span><select class="field" id="bNA"><option value="1" selected>1 anillo</option><option value="2">2 anillos (anillo sobre anillo)</option></select></label><label class="f"><span class="label">Longitud de cada anillo directo</span><input class="field mono" id="bLA" inputmode="decimal" value="${esc(r?.largoAnillo??"")}"></label><label class="f"><span class="label">Longitud de la sobre camisa</span><input class="field mono" id="bLS" inputmode="decimal" value="${esc(r?.largoSobre??"")}"></label></div>`;
   } else {
@@ -1541,8 +1541,8 @@ function calcInsp(rep,diam,esp,tipoA){
     for(let j=0;j<s;j++){Cw(`C${n+2*j}`,D+4*t);Cw(`C${n+2*j+1}`,D+4*t)}
   } else if(rep.tipo==="Camisa sobre anillos"&&rep.dobles===true){
     const la=toIn(lg.an?.[0],u),l2=toIn(lg.an2?.[0],u),ls=toIn(lg.sc?.[0],u);if(!ok([la,l2,ls]))return{err:"Faltan las longitudes de anillos y sobre camisa en el esquema."};
-    Lw("Anillo 1 (directo) · L1 y L2",la,1);Lw("Anillo 2 (sobre A1) · L1 y L2",l2,1);Lw("Sobre camisa · L1 y L2",ls,0);Lw("Anillo 3 (sobre A4) · L1 y L2",l2,1);Lw("Anillo 4 (directo) · L1 y L2",la,1);
-    Cw("C1",D+2*t);Cw("C2",D+4*t);Cw("C3",D+6*t);Cw("C4",D+6*t);Cw("C5",D+4*t);Cw("C6",D+2*t);
+    Lw("Anillo 1 (directo) · L1 y L2",la,1);Lw("Anillo 2 (directo) · L1 y L2",la,1);Lw("Anillo 3 (sobre A1) · L1 y L2",l2,1);Lw("Anillo 4 (sobre A2) · L1 y L2",l2,1);Lw("Sobre camisa · L1 y L2",ls,0);
+    Cw("C1",D+2*t);Cw("C2",D+2*t);Cw("C3",D+4*t);Cw("C4",D+4*t);Cw("C5",D+6*t);Cw("C6",D+6*t);
   } else if(rep.tipo==="Camisa sobre anillos"||rep.tipo==="Camisa sobre anillos sobre venteo"){
     const la=toIn(lg.an?.[0],u),ls=toIn(lg.sc?.[0],u);if(la==null||ls==null)return{err:"Faltan las longitudes de anillos y sobre camisa en el esquema."};
     Lw("Anillo 1 · L1 y L2",la,1);Lw("Anillo 2 · L1 y L2",la,1);Lw("Sobre camisa · L1 y L2",ls,0);
@@ -1956,7 +1956,7 @@ const pzNom=(P,k,i)=>P.find(p=>p.k===k&&p.i===i)?.nm||"";
 function bisCircDe(rep){const o={},put=(tag,lado,f)=>{(o[tag]??={})[lado]=f};const tc=rep?.tipoCamisa;if(!rep?.bisCirc||tc==="cascota")return o;
   if(tc==="directa"){put("","izq",2);put("","der",2)}
   else if(tc==="puenteada"){put("","izq",4);put("","der",4)}
-  else if(tc==="anillos"&&+rep.nAn===2){put("A1","izq",2);put("A2","izq",4);put("SC","izq",6);put("SC","der",6);put("A3","der",4);put("A4","der",2)}
+  else if(tc==="anillos"&&+rep.nAn===2){put("A1","izq",2);put("A2","der",2);put("A3","izq",4);put("A4","der",4);put("SC","izq",6);put("SC","der",6)}
   else if(tc==="anillos"){put("A1","izq",2);put("SC","izq",4);put("SC","der",4);put("A2","der",2)}
   else if(tc==="anilloex"){const izq=/arriba|izquierda/i.test(rep.exLado||""),a=izq?"der":"izq",b=izq?"izq":"der",dos=+rep.nAn===2,fx=/anillos/i.test(rep.exTipo||"Sobre anillos")?(dos?6:6):4;
     put("A1",a,2);if(dos){put("A2",a,4);put("SC",a,6)}else put("SC",a,4);put("SC",b,fx)}
@@ -1996,7 +1996,7 @@ function juntasDe(rep,tipoA,it){
   if(t==="Camisa directa"){L("");if(!tipoA){C("C1","Lado camisa","Lado tubo");C("C2","Lado camisa","Lado tubo")}
     for(let k=1;k<=nInt(rep.capas,0,0,3);k++){L(`SC${k} `);C(`SC${k} C1`,"Lado sobrecamisa","Lado tubo");C(`SC${k} C2`,"Lado sobrecamisa","Lado tubo")}}
   else if(t==="Camisa armadillo"){armPz(rep).forEach(p=>L(`${p.nm} `));armCirc(rep,tipoA).sort((a,b)=>+a.id.slice(1)-+b.id.slice(1)).forEach(c=>C(c.id,...c.lados))}
-  else if(t==="Camisa sobre anillos"&&rep.dobles===true){["A1 ","A2 ","SC ","A3 ","A4 "].forEach(L);C("C1","Lado anillo","Lado tubo");C("C2","Lado anillo A2","Lado anillo A1");C("C3","Lado sobre camisa","Lado anillo A2");C("C4","Lado sobre camisa","Lado anillo A3");C("C5","Lado anillo A3","Lado anillo A4");C("C6","Lado anillo","Lado tubo")}
+  else if(t==="Camisa sobre anillos"&&rep.dobles===true){["A1 ","A2 ","A3 ","A4 ","SC "].forEach(L);C("C1","Lado anillo A1","Lado tubo");C("C2","Lado anillo A2","Lado tubo");C("C3","Lado anillo A3","Lado anillo A1");C("C4","Lado anillo A4","Lado anillo A2");C("C5","Lado sobre camisa","Lado anillo A3");C("C6","Lado sobre camisa","Lado anillo A4")}
   else if(t==="Camisa sobre anillos"||t==="Camisa sobre anillos sobre venteo"){L("A1 ");L("A2 ");L("SC ");
     let n=1;if(!tipoA){C("C1","Lado anillo","Lado tubo");C("C2","Lado anillo","Lado tubo");n=3}
     C(`C${n}`,"Lado sobre camisa","Lado anillo");C(`C${n+1}`,"Lado sobre camisa","Lado anillo")}
@@ -2125,7 +2125,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v146";
+const LOCAL=!!window.__LOCAL;const APPV="v147";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -3515,13 +3515,13 @@ function largoSeccion(rep,id){const u=rep.unidad||"cm",lg=rep.largos||{};const m
     if(rep._h12&&v!=null&&p.k==="d"&&/^S/.test(p.nm)){const n=[p.i-1,p.i].filter(i=>/^A/.test(pzNom(P,"s",i))).length;return Math.round(v-n*63.5)}return v}
   if(t==="Camisa sobre anillo y camisa existente"){if(/^A1/.test(id))return mmv(lg.a1?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}
   if(t==="Camisa doble anillo sobre existente"){if(/^A1/.test(id))return mmv(lg.a1?.[0]);if(/^A2/.test(id))return mmv(lg.a2?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}
-  if(t==="Camisa sobre anillos"&&rep.dobles===true){if(/^A[23]/.test(id))return mmv(lg.an2?.[0]);if(/^A[14]/.test(id))return mmv(lg.an?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}
+  if(t==="Camisa sobre anillos"&&rep.dobles===true){if(/^A[34]/.test(id))return mmv(lg.an2?.[0]);if(/^A[12]/.test(id))return mmv(lg.an?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}
   if(/anillos/.test(t||"")){if(/^A\d/.test(id))return mmv(lg.an?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}return null}
 // cascota circular: la soldadura de filete va por todo su perímetro (π·Ø)
 const perCascota=(u,v)=>{const n=num(v);return n==null?null:Math.round(Math.PI*n*(U2MM[u||"cm"]||10))};
 function largoJunta(rep,j,diam,esp){if(j.tipo==="long")return largoSeccion(rep,j.id);if(j.tope){const D=odOf(diam);return D?Math.round(Math.PI*D*25.4):null}
   if(rep?.tipo==="Ilícita"){const i=+(j.id.match(/#(\d+)/)||[])[1];return perCascota(rep.unidad||"cm",rep.largos?.cas?.[i-1])}
-  const D=odOf(diam),t=num(esp);if(!D||t==null)return null;if(rep?.tipo==="Camisa sobre anillos"&&rep.dobles===true){const f={C1:2,C2:4,C3:6,C4:6,C5:4,C6:2}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa sobre anillo y camisa existente"){const f=aeF(rep)[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa doble anillo sobre existente"){const q=dbIds(rep),f={[q.SCEX]:6,[q.SCA2]:6,[q.A2A1]:4,[q.A1T]:2}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}{const k=+(j.id.match(/^SC(\d+) C/)||[])[1];if(k)return Math.round(Math.PI*(D+2*(k+1)*t)*25.4)}const sobre=(j.lados[0]!=="Lado camisa"&&j.lados[0]!=="Lado anillo")||j.lados[1]==="Lado camisa existente";return Math.round(Math.PI*(D+(sobre?4:2)*t)*25.4)}
+  const D=odOf(diam),t=num(esp);if(!D||t==null)return null;if(rep?.tipo==="Camisa sobre anillos"&&rep.dobles===true){const f={C1:2,C2:2,C3:4,C4:4,C5:6,C6:6}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa sobre anillo y camisa existente"){const f=aeF(rep)[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa doble anillo sobre existente"){const q=dbIds(rep),f={[q.SCEX]:6,[q.SCA2]:6,[q.A2A1]:4,[q.A1T]:2}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}{const k=+(j.id.match(/^SC(\d+) C/)||[])[1];if(k)return Math.round(Math.PI*(D+2*(k+1)*t)*25.4)}const sobre=(j.lados[0]!=="Lado camisa"&&j.lados[0]!=="Lado anillo")||j.lados[1]==="Lado camisa existente";return Math.round(Math.PI*(D+(sobre?4:2)*t)*25.4)}
 function descCamisa(r,rep){if(rep?.tipo==="Ilícita")return nInt(rep.cascotas,3,1,12)>1?"cascotas":"cascota";const A=r.tipoReparacion==="Camisa Tipo A"?"tipo A":"tipo B";const t=rep?.tipo||"";
   return t==="Camisa sobre anillo y camisa existente"?`camisa ${A} sobre anillo instalada contra la camisa existente${rep.exTipo&&rep.exTipo!=="Otra"?` (${rep.exTipo.replace(/^Camisa /,"").toLowerCase()})`:""}, que hace de segundo anillo`:t==="Camisa doble anillo sobre existente"?`camisa ${A} con doble anillo instalada sobre la camisa existente${rep.exTipo&&rep.exTipo!=="Otra"?` (${rep.exTipo.replace(/^Camisa /,"").toLowerCase()})`:""}`:t==="Camisa armadillo"?`camisa ${A} seccionada`:/anillos/.test(t)?`camisa ${A} sobre anillos${rep.dobles===true?" dobles (anillo sobre anillo a cada lado)":""}`:t==="Camisa puenteada"?`camisa ${A} puenteada`:(nInt(rep?.capas,0,0,3)?`camisa ${A} con ${nInt(rep.capas,0,0,3)} ${nInt(rep.capas,0,0,3)>1?"sobrecamisas superpuestas":"sobrecamisa superpuesta"}`:`camisa ${A}`)}
 const realizoDe=it=>inspList(it.inspectores)[0]||"";
@@ -3530,7 +3530,7 @@ function bisRows(rep){const u=rep.unidad||"cm",mmv=v=>{const n=num(v);return n==
   if(rep.tipoCamisa==="cascota"){for(let i=0;i<nInt(rep.nCas,1,1,12);i++)out.push([`Bisel Casc. #${i+1}`,perCascota(u,rep.diamCas?.[i])??"-"]);return out}
   const add=(pre,len)=>["CPS","CPI"].forEach(p=>["L1","L2"].forEach(l=>out.push([`Bisel ${pre}${p} - ${l}`,len])));
   if(/^(directa|puenteada)$/.test(rep.tipoCamisa))add("",mmv(rep.largoCamisa));
-  else if(rep.tipoCamisa==="anillos"&&+rep.nAn===2){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre));add("A3 ",mmv(rep.largoAnillo2));add("A4 ",mmv(rep.largoAnillo))}
+  else if(rep.tipoCamisa==="anillos"&&+rep.nAn===2){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo));add("A3 ",mmv(rep.largoAnillo2));add("A4 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre))}
   else if(rep.tipoCamisa==="anillos"){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo));add("SC ",mmv(rep.largoSobre))}
   else if(rep.tipoCamisa==="anilloex"){add("A1 ",mmv(rep.largoAnillo));if(+rep.nAn===2)add("A2 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre))}
   else bisPz(rep).forEach(p=>add(`${p.nm} `,mmv(p.k==="d"?rep.largosDir?.[p.i]:rep.largosSob?.[p.i])))
@@ -3539,7 +3539,7 @@ function bisRows(rep){const u=rep.unidad||"cm",mmv=v=>{const n=num(v);return n==
 // MT al metal base de la camisa: una fila por media caña (CPS / CPI) de cada sección, con su longitud en mm
 function mbRows(rep){const u=rep.unidad||"cm",mmv=v=>{const n=num(v);return n==null?"-":Math.round(n*(U2MM[u]||10))};const out=[];const add=(pre,len,tag=pre)=>["CPS","CPI"].forEach(p=>out.push([`${pre}${p}`,len,`${tag}${p}`]));
   if(/^(directa|puenteada)$/.test(rep.tipoCamisa))add(rep.tipoCamisa==="puenteada"?"Camisa puenteada ":"Camisa ",mmv(rep.largoCamisa),"");
-  else if(rep.tipoCamisa==="anillos"&&+rep.nAn===2){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre));add("A3 ",mmv(rep.largoAnillo2));add("A4 ",mmv(rep.largoAnillo))}
+  else if(rep.tipoCamisa==="anillos"&&+rep.nAn===2){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo));add("A3 ",mmv(rep.largoAnillo2));add("A4 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre))}
   else if(rep.tipoCamisa==="anillos"){add("A1 ",mmv(rep.largoAnillo));add("A2 ",mmv(rep.largoAnillo));add("SC ",mmv(rep.largoSobre))}
   else if(rep.tipoCamisa==="anilloex"){add("A1 ",mmv(rep.largoAnillo));if(+rep.nAn===2)add("A2 ",mmv(rep.largoAnillo2));add("SC ",mmv(rep.largoSobre))}
   else bisPz(rep).forEach(p=>add(`${p.nm} `,mmv(p.k==="d"?rep.largosDir?.[p.i]:rep.largosSob?.[p.i])))
@@ -4391,7 +4391,7 @@ async function generarInforme(r){
     else if(tt==="Camisa armadillo")armPz(repCam).forEach(p=>secs.push([p.nm,mmv(p.k==="d"?lg.dir?.[p.i]:lg.sob?.[p.i])]));
     else if(tt==="Camisa sobre anillo y camisa existente")secs=[["SC",mmv(lg.sc?.[0])],["A1",mmv(lg.a1?.[0])]];
     else if(tt==="Camisa doble anillo sobre existente")secs=[["SC",mmv(lg.sc?.[0])],["A2",mmv(lg.a2?.[0])],["A1",mmv(lg.a1?.[0])]];
-    else if(tt==="Camisa sobre anillos"&&repCam.dobles===true)secs=[["A1",mmv(lg.an?.[0])],["A2",mmv(lg.an2?.[0])],["SC",mmv(lg.sc?.[0])],["A3",mmv(lg.an2?.[0])],["A4",mmv(lg.an?.[0])]];
+    else if(tt==="Camisa sobre anillos"&&repCam.dobles===true)secs=[["A1",mmv(lg.an?.[0])],["A2",mmv(lg.an?.[0])],["A3",mmv(lg.an2?.[0])],["A4",mmv(lg.an2?.[0])],["SC",mmv(lg.sc?.[0])]];
     else if(/anillos/.test(tt||""))secs=[["A1",mmv(lg.an?.[0])],["A2",mmv(lg.an?.[0])],["SC",mmv(lg.sc?.[0])]];
     else if(tt==="Camisa puenteada")secs=[["SC",mmv(lg.pu?.[0])]];
     else if(tt==="Ilícita"||lg.cas){const nc=nInt(repCam.cascotas,1,1,12);for(let i=0;i<nc;i++)secs.push([nc>1?`Cascota #${i+1}`:"Cascota",null,(v=>v==null?null:String(+(v/25.4).toFixed(2)).replace(".",","))(mmv(lg.cas?.[i]??lg.cas?.[0]))])}
