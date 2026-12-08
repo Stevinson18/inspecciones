@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v140";
+const LOCAL=!!window.__LOCAL;const APPV="v141";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2483,9 +2483,17 @@ async function prepOCR(blob,modo){const bm=await createImageBitmap(blob);const W
   const d=g.getImageData(0,0,c.width,c.height),q=d.data;for(let i=0;i<q.length;i+=4){const r=q[i],gg=q[i+1],b=q[i+2];
     const txt=modo===0?(r>150&&gg>150&&r-b>70&&Math.abs(r-gg)<70):modo===1?(r>200&&gg>200&&b>200)||(r>150&&gg>150&&r-b>70):(r+gg+b)/3>170;q[i]=q[i+1]=q[i+2]=txt?0:255}
   g.putImageData(d,0,0);return c}
+// estampe blanco (Timestamp/TimePhoto) sobre fondo claro (soldadura, metal): solo la letra casi blanca, abajo a la derecha, ampliada
+async function prepOCRBlanco(blob,x0f,th){const bm=await createImageBitmap(blob);const W=bm.width,H=bm.height,x0=Math.round(W*x0f),y0=Math.round(H*0.7),cw=W-x0,ch=H-y0,k=Math.min(3,Math.max(1,2200/cw));
+  const c=document.createElement("canvas");c.width=Math.round(cw*k);c.height=Math.round(ch*k);const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(bm,x0,y0,cw,ch,0,0,c.width,c.height);bm.close?.();
+  const d=g.getImageData(0,0,c.width,c.height),q=d.data;for(let i=0;i<q.length;i+=4){const mn=Math.min(q[i],q[i+1],q[i+2]),mx=Math.max(q[i],q[i+1],q[i+2]);q[i]=q[i+1]=q[i+2]=(mn>th&&mx-mn<35)?0:255}
+  g.putImageData(d,0,0);return c}
 async function leerCoordOCR(blob,campo,k){const box=$(campo);box.placeholder="Leyendo coordenada de la foto…";
   try{const w=await ocrWorker();let pos=null;
-    for(const modo of [0,1,2]){const r=await w.recognize(await prepOCR(blob,modo));pos=coordDeTexto(r.data.text||"");if(pos)break}
+    try{await w.setParameters({tessedit_char_whitelist:"0123456789°'\".,NSEWO "});
+      for(const[x0f,th,psm]of[[0.35,240,"6"],[0.35,245,"6"],[0,240,"6"]]){await w.setParameters({tessedit_pageseg_mode:psm});const r=await w.recognize(await prepOCRBlanco(blob,x0f,th));pos=coordDeTexto(r.data.text||"");if(pos)break}}
+    finally{await w.setParameters({tessedit_char_whitelist:"",tessedit_pageseg_mode:"6"}).catch(()=>{})}
+    if(!pos)for(const modo of [0,1,2]){const r=await w.recognize(await prepOCR(blob,modo));pos=coordDeTexto(r.data.text||"");if(pos)break}
     if(pos){box.value=`${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}`;if(k){setFoto("P",k,0,{noStamp:true});refreshFotos("P")}scheduleDraft();refreshAllFotos();toast("Coordenada leída del texto de la foto. Revísela.")}
     else toast("La foto no trae GPS ni coordenadas legibles. Escríbala a mano o use «Tomar coordenada aquí» si está en el sitio.")}
   catch(e){console.error(e);toast("No se pudo leer la foto (la primera vez necesita internet). Escriba la coordenada a mano.")}
