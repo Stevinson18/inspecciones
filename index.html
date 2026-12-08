@@ -435,7 +435,7 @@ fieldset,.items,.itcard,.itcard .f,.fgrp,.fotobox,.repslot,#repBox,#drawWrap,.dr
       <legend class="label">Actividades en este punto</legend>
       <p class="note">Todas las actividades del punto llevan el mismo consecutivo. Cada una tiene su informe y su esquema.</p>
       <div id="itemsBox" class="items"></div>
-      <div><button class="btn small" type="button" id="btnAddItem">+ Agregar actividad</button></div>
+      <div class="row-btns" style="flex-wrap:wrap;gap:8px"><button class="btn small" type="button" id="btnAddItem">+ Agregar actividad</button><span id="restDiaBox" hidden style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="field" id="selRestDia" style="width:auto;padding:4px 6px" aria-label="Día de las fotos"></select><button class="btn small ghost" type="button" id="btnRestDia" title="Borra el estampe de otra app (fecha, PK, línea) en todas las fotos de ese día y les pone el de la app">↻ Quitar estampe externo del día</button></span></div>
     </fieldset>
 
     <fieldset>
@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v141";
+const LOCAL=!!window.__LOCAL;const APPV="v143";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2104,6 +2104,12 @@ async function leerMedida(blob,i,m){const sm=await sampleP().catch(()=>null);con
 const REG_FOTOS=["ZSI","PAUTI","PAUTX","SCI"];
 // foto que trae su propio estampe (de la cámara u otra app, pegada o importada): se le puede borrar y poner el de la app
 const conEstPropio=(s,k)=>!!s?.id&&(!s.raw||!!s.pegada||(!!s.noStamp&&!REG_FOTOS.includes(k)));
+// fotos con estampe de otra app, agrupadas por día (fecha propia de la foto o la de la actividad)
+function fotosEstExt(){const L=[];const add=(i)=>{const it=own(i);if(!it)return;fotoGrupos(it).forEach(gr=>fotoSlots(it,gr).forEach((s,j)=>{if(conEstPropio(s,gr.k))L.push({i,k:gr.k,j,dia:s.fi||fechaIt(i)||""})}))};
+  add("P");formItems.forEach((_,i)=>add(i));return L}
+function refreshRestDia(){const box=$("restDiaBox");if(!box)return;const L=readOnly||!assets?[]:fotosEstExt();box.hidden=!L.length;if(!L.length)return;
+  const c={};L.forEach(x=>c[x.dia]=(c[x.dia]||0)+1);const sel=$("selRestDia"),v=sel.value;const f=d=>d?d.split("-").reverse().join("/"):"sin fecha";
+  sel.innerHTML=Object.keys(c).sort().map(d=>`<option value="${esc(d)}">${f(d)} · ${c[d]} ${c[d]===1?"foto":"fotos"}</option>`).join("");if(c[v])sel.value=v}
 function fotosHtml(it,i,only){
   const gs=fotoGrupos(it).filter(g=>!only||only.includes(g.k));
   if(!gs.length)return`<span class="label">Fotos del reporte</span><p class="note">Marca las técnicas (PT, MT…) para ver las fotos que pide cada reporte.</p>`;
@@ -2113,7 +2119,7 @@ function fotosHtml(it,i,only){
     <div class="fgrid">${sl.map((s,j)=>{const key=`${i}|${gr.k}|${j}`, busy=subiendo.has(key);
       const vacia=can?`<div class="fimg fpick">${busy?`<span class="busy">Subiendo…</span>`:""}<span class="num">${j+1}</span><button type="button" class="fbtn" data-fcam="${gr.k}" data-j="${j}">📷 Cámara</button><button type="button" class="fbtn" data-fgal="${gr.k}" data-j="${j}">🖼 Galería</button><button type="button" class="fbtn" data-fpaste="${gr.k}" data-j="${j}" title="Pega una imagen copiada (por ejemplo de un Excel o de WhatsApp)">📋 Pegar</button></div>`
         :`<div class="fimg"><span class="cam" aria-hidden="true">📷</span><span>Sin foto</span><span class="num">${j+1}</span></div>`;
-      return`<div class="fslot${s.id?" has":""}">${s.id?`<button type="button" class="fimg" data-fshot="${gr.k}" data-j="${j}" aria-label="Ver foto ${j+1}"><img src="${esc(fotoMini(s.id))}" alt="" loading="lazy" decoding="async">${stampHtml(s,lugarDe(i,gr.k,s),fechaIt(i))}<span class="num">${j+1}</span>${busy?`<span class="busy">Subiendo…</span>`:""}</button>`:vacia}
+      return`<div class="fslot${s.id?" has":""}">${s.id?`<button type="button" class="fimg" data-fshot="${gr.k}" data-j="${j}" aria-label="Ver foto ${j+1}"><img src="${esc(fotoMini(s.id))}" alt="" loading="lazy" decoding="async">${stampHtml(s,lugarDe(i,gr.k,s),fechaIt(i),it.cam)}<span class="num">${j+1}</span>${busy?`<span class="busy">Subiendo…</span>`:""}</button>`:vacia}
       ${conEstPropio(s,gr.k)&&!readOnly&&assets?`<button type="button" class="fstog off" data-frest="${gr.k}" data-j="${j}" title="Borra el estampe que trae la foto y le pone el de la app con los datos del punto">↻ Re‑estampar</button>`:""}
       ${s.id&&s.raw&&!readOnly?`<button type="button" class="fstog${s.noStamp?" off":""}" data-fstog="${gr.k}" data-j="${j}" aria-pressed="${!s.noStamp}" title="Activar o quitar el estampado de esta foto">${s.noStamp?"Sin estampe":"Estampe ✓"}</button>`:""}
       ${s.id&&s.raw&&!s.noStamp&&!(s.cam&&s.gps)&&conLugarFoto(it)?(l=>`<button type="button" class="flug${l==="patio"?" pat":""}" data-flug="${gr.k}" data-j="${j}" title="Lugar del estampe de esta foto (coordenadas de campo o de patio). Toca para cambiarlo"${readOnly?" disabled":""}>📍 ${l==="patio"?"Patio":"Campo"}</button>`)(lugarDe(i,gr.k,s)):""}
@@ -2121,7 +2127,7 @@ function fotosHtml(it,i,only){
       <input class="field fcap" data-fcap="${gr.k}" data-j="${j}"${gr.byCap?` data-bycap="1"`:""} list="fcapSug" value="${esc(gr.byCap?(s.desc??s.cap):s.cap)}" placeholder="Descripción (toca para ver sugerencias)" aria-label="Descripción foto ${j+1}"${readOnly?" disabled":""}>${medidaHtml(it,i,s.desc||s.cap,j,gr.k)}</div>`}).join("")}</div>${gr.nota?`<p class="note">${esc(gr.nota)}</p>`:""}
     ${can&&!gr.fixed?`<button class="btn small ghost" type="button" data-fadd="${gr.k}">+ Agregar foto</button>`:""}</div>`}).join("")+(assets||readOnly?"":`<p class="note">Para tomar fotos necesitas permiso de edición en esta página.</p>`);
 }
-function refreshFotos(i){
+function refreshFotos(i){setTimeout(refreshRestDia,0);
   if(i==="P"){if($("iAnxMin"))$("iAnxMin").value=anxMinDe(formItems,puntoF.anexoMin);$("ubiBox").innerHTML=fotosHtml(puntoF,"P",["UBC","UBP","POR"]);$("anexoBox").innerHTML=fotosHtml(puntoF,"P",["ANX"]);updLeerBtns();return}
   const card=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"]`), it=formItems[i]; if(!card||!it)return; const b=card.querySelector(".fotobox"); if(b)b.innerHTML=fotosHtml(it,i)}
 function setFoto(i,k,j,patch){const it=own(i);if(!it)return;it.fotos={...(it.fotos||{})};
@@ -2185,10 +2191,10 @@ async function fotoMeta(file,campo){
 const conLugarFoto=it=>it?.act==="Biseles"||it?.act==="MT metal base camisa";
 function lugarDe(i,k,s){if(i==="P")return k==="UBP"?"patio":k==="UBC"?"ubiC":"campo";const it=formItems[i];if(conLugarFoto(it)&&(s?.lug==="patio"||s?.lug==="campo"))return s.lug;return conLugarFoto(it)&&it.lugarInsp==="Patio"?"patio":"campo"}
 // fecha del estampe: la del día de inspección de la actividad; si no hay, la de la foto
-function stampFor(f,lugar,pt,fi){
+function stampFor(f,lugar,pt,fi,cam){
   fi=f.fi||fi;const d=/^\d{4}-\d{2}-\d{2}$/.test(fi||"")?new Date(fi+"T12:00:00"):new Date(f.t||Date.now()), p2=n=>String(n).padStart(2,"0");
   const sis=pt?pt.sistema||"":$("iSistema").value, lin=pt?pt.linea||"":lineaVal(), pk=pt?pt.pk||"":$("iPk").value.trim(), dia=pt?pt.diametro||"":$("iDiam").value.trim();
-  const cC=pt?pt.coord:$("iCoord").value,cP=pt?pt.coordPatio:$("iCoordPatio").value;
+  const cC=pt?pt.coord:((+cam>1&&puntoF.camisas?.[cam-2]?.coord)||$("iCoord").value),cP=pt?pt.coordPatio:$("iCoordPatio").value;
   // punto en patio: todas las fotos llevan la coordenada de patio (menos la foto de ubicación en campo)
   if(lugar!=="ubiC"&&(pt?pt.lugar:$("iLugar")?.value)==="Patio")lugar="patio";
   const u=(f.cam&&f.gps)||(lugar==="patio"?parseCoord(cP)||parseCoord(cC):parseCoord(cC)||parseCoord(cP))||f.gps;
@@ -2197,12 +2203,12 @@ function stampFor(f,lugar,pt,fi){
     pk?"PK "+pk:"",
     u?`${gms(u.lat,"N","S")}  ${gms(u.lon,"E","W")}`:""].filter(x=>x.trim());
 }
-const stampHtml=(f,lugar,fi)=>f?.raw?`<span class="fst"${f.noStamp?" hidden":""}>${stampFor(f,lugar,null,fi).map(esc).join("<br>")}</span>`:"";
+const stampHtml=(f,lugar,fi,cam)=>f?.raw?`<span class="fst"${f.noStamp?" hidden":""}>${stampFor(f,lugar,null,fi,cam).map(esc).join("<br>")}</span>`:"";
 const fechaIt=i=>{const it=own(i);return it&&it.act!=="__punto"?it.inspFecha||$("iFecha").value:$("iFecha").value};
 // al cambiar datos del punto solo se reescribe el texto del estampado (sin rehacer las casillas, para no perder el toque)
 function refreshAllFotos(){document.querySelectorAll("#form .fimg[data-fshot]").forEach(b=>{const st=b.querySelector(".fst");if(!st)return;
   const i=foOf(b), it=own(i); if(!it)return; const k=b.dataset.fshot, j=+b.dataset.j;
-  const s=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]})[j]; if(s?.raw){st.innerHTML=stampFor(s,lugarDe(i,k,s),null,fechaIt(i)).map(esc).join("<br>");st.hidden=!!s.noStamp}})}
+  const s=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]})[j]; if(s?.raw){st.innerHTML=stampFor(s,lugarDe(i,k,s),null,fechaIt(i),own(i)?.cam).map(esc).join("<br>");st.hidden=!!s.noStamp}})}
 async function stampLines(file){
   const t=new Date(file.lastModified&&Math.abs(Date.now()-file.lastModified)<864e5*30?file.lastModified:Date.now());
   const p2=n=>String(n).padStart(2,"0");
@@ -2334,25 +2340,25 @@ function revisionExt(difs,fotos,pkPunto,txt,fuera=[]){return new Promise(ok=>{co
   $("dvSi").onclick=()=>fin({...sel,pkReal:pkReal()});$("dvIgual").onclick=()=>fin({datos:{},fotos:{},fuera:Object.fromEntries(fuera.map((f,k)=>[k,"igual"])),pkReal:pkReal()});$("dvNo").onclick=()=>fin(null)})}
 async function borrarEstampe(blob){const bm=await createImageBitmap(blob);const K=Math.min(1,2000/Math.max(bm.width,bm.height));const W=Math.round(bm.width*K),H=Math.round(bm.height*K);
   const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.drawImage(bm,0,0,W,H);bm.close?.();
-  const y0=Math.floor(H*0.55),img=g.getImageData(0,y0,W,H-y0),d=img.data,h=H-y0;const br=(x,y)=>{const q=(y*W+x)*4;return Math.min(d[q],d[q+1],d[q+2])};
-  // filas con texto: muchos píxeles claros con fondo más oscuro a su lado (trazos de letra)
-  const tx=new Uint8Array(W*h);const cnt=new Int32Array(h);for(let y=1;y<h-1;y++)for(let x=2;x<W-2;x++){const v=br(x,y);if(v>185&&(br(x-2,y)<v-60||br(x+2,y)<v-60||br(x,y-1)<v-60||br(x,y+1)<v-60)){tx[y*W+x]=1;cnt[y]++}}
-  const minC=Math.max(3,Math.round(W*0.008));let yb=-1,ya=-1,gap=0;const gapMax=Math.round(H*0.035);
-  for(let y=h-2;y>=1;y--){if(cnt[y]>=minC){if(yb<0)yb=y;ya=y;gap=0}else if(yb>=0&&++gap>gapMax)break}
-  if(yb<0)return null;let xa=W,xb=0;for(let y=ya;y<=yb;y++)for(let x=0;x<W;x++)if(tx[y*W+x]){if(x<xa)xa=x;if(x>xb)xb=x}
-  const R_=Math.max(2,Math.round(H/260));const M=new Uint8Array(W*h);
-  for(let y=Math.max(0,ya-R_);y<=Math.min(h-1,yb+R_);y++)for(let x=Math.max(0,xa-R_);x<=Math.min(W-1,xb+R_);x++){let on=false;
-    for(let dy=-R_;dy<=R_&&!on;dy++)for(let dx=-R_;dx<=R_&&!on;dx++){const yy=y+dy,xx=x+dx;if(yy>=0&&yy<h&&xx>=0&&xx<W&&br(xx,yy)>165&&yy>=ya-1&&yy<=yb+1&&xx>=xa-1&&xx<=xb+1)on=true}
-    if(on)M[y*W+x]=1}
-  // relleno de afuera hacia adentro con el promedio de los vecinos ya conocidos
-  let pend=[];for(let i=0;i<M.length;i++)if(M[i])pend.push(i);let guard=0;
-  while(pend.length&&guard++<400){const nx=[],upd=[];for(const i of pend){const x=i%W,y=(i/W)|0;let r=0,gg=0,b=0,n=0;
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=h)continue;const j=yy*W+xx;if(M[j])continue;const q=j*4;r+=d[q];gg+=d[q+1];b+=d[q+2];n++}
-      if(n>=2)upd.push([i,r/n,gg/n,b/n]);else nx.push(i)}
-    if(!upd.length)break;for(const[i,r,gg,b]of upd){const q=i*4;d[q]=r;d[q+1]=gg;d[q+2]=b;M[i]=0}pend=nx}
-  g.putImageData(img,0,y0);
-  // suaviza solo la zona rellenada
-  const bx=Math.max(0,xa-3*R_),by=Math.max(0,ya-2*R_)+y0,bw=Math.min(W,xb+3*R_)-bx,bh=Math.min(H,yb+2*R_+y0)-by;if(bw>4&&bh>4){g.save();g.filter=`blur(${Math.max(1,R_/2)}px)`;g.drawImage(c,bx,by,bw,bh,bx,by,bw,bh);g.restore()}
+  // se busca el texto en una copia chica (rápido): filas con trazos claros junto a fondo más oscuro, desde abajo hacia arriba
+  const ks=Math.min(1,700/W),w=Math.round(W*ks),hs=Math.round(H*ks),y0=Math.floor(hs*0.5),h=hs-y0;
+  const cs=document.createElement("canvas");cs.width=w;cs.height=hs;const gs=cs.getContext("2d",{willReadFrequently:true});gs.drawImage(c,0,0,w,hs);
+  const d=gs.getImageData(0,y0,w,h).data;const br=(x,y)=>{const q=(y*w+x)*4;return Math.min(d[q],d[q+1],d[q+2])};
+  const cnt=new Int32Array(h),tx=new Uint8Array(w*h);
+  const sat=(x,y)=>{const q=(y*w+x)*4;return Math.max(d[q],d[q+1],d[q+2])-Math.min(d[q],d[q+1],d[q+2])};
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const v=br(x,y);if(v>232&&sat(x,y)<32&&(br(x-1,y)<v-40||br(x+1,y)<v-40||br(x,y-1)<v-40||br(x,y+1)<v-40)){tx[y*w+x]=1;cnt[y]++}}
+  const minC=Math.max(2,Math.round(w*0.01)),gapMax=Math.round(hs*0.035),altoMax=Math.round(hs*0.3);let yb=-1,ya=-1,gap=0;
+  for(let y=h-2;y>=1;y--){if(cnt[y]>=minC){if(yb<0)yb=y;if(yb-y>altoMax)break;ya=y;gap=0}else if(yb>=0&&++gap>gapMax)break}
+  if(yb<0)return null;const col=new Int32Array(w);for(let y=ya;y<=yb;y++)for(let x=0;x<w;x++)if(tx[y*w+x])col[x]++;
+  let xa=0,xb=w-1;while(xa<w&&col[xa]<2)xa++;while(xb>0&&col[xb]<2)xb--;if(xb<=xa)return null;
+  // caja del estampe en la foto grande, con margen
+  const pad=Math.round(H*0.012),X0=Math.max(0,Math.floor(xa/ks)-pad),X1=Math.min(W,Math.ceil(xb/ks)+pad),Y0=Math.max(0,Math.floor((ya+y0)/ks)-pad),Y1=Math.min(H,Math.ceil((yb+y0)/ks)+pad),bw=X1-X0,bh=Y1-Y0;
+  if(bw<8||bh<8)return null;
+  // se tapa con la franja de foto que está justo encima, reflejada (sin letras), y se difumina el borde
+  const sh=Math.min(bh,Y0);if(sh>4){g.save();g.beginPath();g.rect(X0,Y0,bw,bh);g.clip();for(let yy=Y0;yy<Y1;yy+=sh){g.save();g.translate(0,yy+Math.min(sh,Y1-yy));g.scale(1,-1);g.drawImage(c,X0,Y0-sh,bw,sh,X0,0,bw,Math.min(sh,Y1-yy)*sh/Math.min(sh,Y1-yy));g.restore()}g.restore()}
+  else{g.fillStyle="#555";g.fillRect(X0,Y0,bw,bh)}
+  const R=Math.max(2,Math.round(H/260));g.save();g.filter=`blur(${R}px)`;g.drawImage(c,X0,Y0,bw,bh,X0,Y0,bw,bh);g.restore();
+  const e=Math.round(R*3);g.save();g.filter=`blur(${R*2}px)`;g.beginPath();g.rect(X0-e,Y0-e,bw+2*e,2*e);g.rect(X0-e,Y0,2*e,bh);g.rect(X1-e,Y0,2*e,bh);g.clip();g.drawImage(c,0,0);g.restore();
   return await new Promise(ok=>c.toBlob(ok,"image/jpeg",0.9))}
 window.__borrarEstampe=borrarEstampe;
 function estampar(g,W,H,lines){
@@ -2508,7 +2514,7 @@ function updLeerBtns(){[["UBC","iCoord","btnLeerC"],["UBP","iCoordPatio","btnLee
 // visor de foto
 let fvT=null;
 function verFoto(i,k,j){const it=own(i);const s=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]})[j];if(!s?.id)return;
-  fvT={i,k,j};const st=$("fviewSt");st.hidden=!s.raw||!!s.noStamp;st.innerHTML=s.raw?stampFor(s,lugarDe(i,k,s),null,fechaIt(i)).map(esc).join("<br>"):"";
+  fvT={i,k,j};const st=$("fviewSt");st.hidden=!s.raw||!!s.noStamp;st.innerHTML=s.raw?stampFor(s,lugarDe(i,k,s),null,fechaIt(i),own(i)?.cam).map(esc).join("<br>"):"";
   $("fvStamp").hidden=!s.raw||readOnly;$("fvRot").hidden=!assets||readOnly;$("fvStamp").textContent=s.noStamp?"Poner estampado":"Quitar estampado";
   $("fviewImg").onload=()=>{const im=$("fviewImg");st.style.fontSize=Math.max(9,Math.round(Math.min(im.clientWidth,im.clientHeight)*0.034))+"px"};
   $("fviewImg").src=fotoSrc(s.id);$("fviewCap").textContent=`${j+1}. ${s.desc||s.cap||""}`;$("fvChange").hidden=$("fvChangeG").hidden=$("fvDel").hidden=!assets||readOnly;$("fview").hidden=false;$("fvClose").focus()}
@@ -2576,12 +2582,13 @@ function camBoxHtml(){const n=camN(),L=puntoF.camisas||[];if(n<2)return"";
     <div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa 1 <span class="muted" style="text-transform:none;font-weight:400">(su DR es el de arriba)</span></span>
     <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-cam1="iTipoRep"${g1?"":` style="border-color:#b42318"`}></select>${g1?"":`<span class="note" style="color:#b42318">Escoja el tipo de la camisa 1</span>`}</label>
     <label class="f"><span class="label">Espesor de camisa (pulg)</span><select class="field mono" data-cam1="iEsp"></select></label>
-    <label class="f"><span class="label">Material de camisa</span><select class="field" data-cam1="iMat"></select></label></div>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
+    <label class="f"><span class="label">Material de camisa</span><select class="field" data-cam1="iMat"></select></label><p class="note" style="grid-column:1/-1;margin:0">Coordenada de la camisa 1: la de «Coordenadas en campo».</p></div>`+[...Array(n-1)].map((_,q)=>{const c=L[q]||{};
     return`<div class="grid2" style="border-top:1px dashed var(--line);padding-top:8px"><span class="label" style="grid-column:1/-1;color:var(--ink)">Camisa ${q+2}</span>
     <label class="f"><span class="label">DR inicio de camisa</span><input class="field mono" data-camf="dr" data-k="${q}" value="${esc(c.dr||"")}" placeholder="Ej: 125712,35" autocomplete="off"></label>
     <label class="f"><span class="label">Tipo de reparación</span><select class="field" data-camf="tipoReparacion" data-k="${q}">${o(TIPOS_REP,c.tipoReparacion)}</select></label>
     <label class="f"><span class="label">Espesor de camisa (pulg)</span><select class="field mono" data-camf="espesor" data-k="${q}">${o(ESPESORES,c.espesor)}</select></label>
-    <label class="f"><span class="label">Material de camisa</span><select class="field" data-camf="material" data-k="${q}">${o(MATERIALES,c.material)}</select></label></div>`}).join("")}
+    <label class="f"><span class="label">Material de camisa</span><select class="field" data-camf="material" data-k="${q}">${o(MATERIALES,c.material)}</select></label>
+    <label class="f" style="grid-column:1/-1"><span class="label">Coordenada de la camisa ${q+2} (si es distinta)</span><input class="field mono" data-camf="coord" data-k="${q}" value="${esc(c.coord||"")}" placeholder="Vacío = la del punto · Ej: 4.913650, -72.945474" autocomplete="off"></label></div>`}).join("")}
 const camOpts=v=>{v=+v||1;return[...Array(Math.max(camN(),v))].map((_,q)=>`<option value="${q+1}"${q+1===v?" selected":""}>Camisa ${q+1}</option>`).join("")};
 function refreshCam(){const b=$("camBox");if(!b)return;b.innerHTML=camBoxHtml();b.querySelectorAll("[data-cam1]").forEach(sl=>{const o=$(sl.dataset.cam1);sl.innerHTML=o.innerHTML;sl.value=o.value});b.hidden=camN()<2;b.querySelectorAll("input,select").forEach(el=>el.disabled=readOnly);
   document.querySelectorAll("#itemsBox .camsel").forEach(l=>{l.hidden=camN()<2;const sl=l.querySelector("select");sl.innerHTML=camOpts(sl.value)})}
@@ -2826,10 +2833,18 @@ $("repParams").addEventListener("input",e=>{
 $("iPunto").addEventListener("change",updateTermHint);
 $("iTerm").addEventListener("input",updateTermHint);
 $("btnAddItem").addEventListener("click",addItem);
+$("btnRestDia").addEventListener("click",async()=>{const b=$("btnRestDia"),dia=$("selRestDia").value;const L=fotosEstExt().filter(x=>x.dia===dia);if(!L.length)return;
+  if(!b.dataset.ok){b.dataset.ok="1";b.textContent=`¿Quitar el estampe de ${L.length} fotos? Toca otra vez`;setTimeout(()=>{if(b.dataset.ok&&!b.disabled){delete b.dataset.ok;b.textContent="↻ Quitar estampe externo del día"}},6000);return}
+  delete b.dataset.ok;b.disabled=true;let ok=0,no=0;const tocadas=new Set();
+  for(const x of L){b.textContent=`Quitando… ${ok+no+1}/${L.length}`;const it=own(x.i);const s=fotoSlots(it,fotoGrupos(it).find(g=>g.k===x.k)||{k:x.k,caps:[]})[x.j];
+    try{const nb=await borrarEstampe(await blobFoto(s.id));if(!nb){no++;continue}const up=await assets.upload(nb,{type:"image/jpeg"});fotosQuitadas.add(s.id);setFoto(x.i,x.k,x.j,{id:up.id,raw:1,noStamp:false,pegada:0});tocadas.add(x.i);ok++}catch(err){no++}}
+  tocadas.forEach(i=>refreshFotos(i));scheduleDraft();b.disabled=false;b.textContent="↻ Quitar estampe externo del día";refreshRestDia();
+  toast(`Listo: ${ok} ${ok===1?"foto lleva":"fotos llevan"} ahora el estampe de la app.${no?` En ${no} no encontré estampe abajo: revísalas.`:""}`)});
 $("iNCam").addEventListener("change",()=>{const n=camN();puntoF.camisas=(puntoF.camisas||[]).slice(0,n-1);while(puntoF.camisas.length<n-1)puntoF.camisas.push({});refreshCam();scheduleDraft()});
 $("camBox").addEventListener("change",e=>{const t=e.target.closest("[data-cam1]");if(!t||readOnly)return;const o=$(t.dataset.cam1);o.value=t.value;o.dispatchEvent(new Event("change",{bubbles:true}));o.dispatchEvent(new Event("input",{bubbles:true}));refreshCam();scheduleDraft()});
 ["iEsp","iMat"].forEach(id=>$(id).addEventListener("change",()=>{if(camN()>1&&!document.activeElement?.closest?.("#camBox"))refreshCam()}));
-["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];const prevG=puntoF.camisas[q]?.tipoReparacion||"";(puntoF.camisas[q]??={})[t.dataset.camf]=t.value.trim();
+["input","change"].forEach(ev=>$("camBox").addEventListener(ev,e=>{const t=e.target.closest("[data-camf]");if(!t||readOnly)return;const q=+t.dataset.k;puntoF.camisas??=[];const prevG=puntoF.camisas[q]?.tipoReparacion||"";let vv=t.value.trim();if(t.dataset.camf==="coord"&&ev==="change"&&vv){const pc=coordDeTexto(vv)||parseCoord(vv);if(pc){vv=`${pc.lat.toFixed(6)}, ${pc.lon.toFixed(6)}`;t.value=vv}else toast("No entendí esa coordenada.")}
+  (puntoF.camisas[q]??={})[t.dataset.camf]=vv;if(t.dataset.camf==="coord")refreshAllFotos();
   if(t.dataset.camf==="tipoReparacion"&&ev==="change"){syncCards();commitRep();formItems.forEach(it=>{if((+it.cam||1)!==q+2)return;const cur=it.reparacion?.tipo,prev=defaultRep(it.act,prevG);
     if(!cur||(prev&&cur===prev.tipo&&(!prev.tipoCamisa||prev.tipoCamisa===it.reparacion.tipoCamisa)))it.reparacion=defaultRep(it.act,t.value)});loadRep(formItems[active]?.reparacion);renderItems()}
   scheduleDraft()}));
@@ -2844,7 +2859,7 @@ $("form").addEventListener("click",e=>{
     (async()=>{try{const nb=await borrarEstampe(await blobFoto(s.id));if(!nb){toast("No encontré un estampe en la parte de abajo de esa foto.");refreshFotos(i);return}
       const up=await assets.upload(nb,{type:"image/jpeg"});fotosQuitadas.add(s.id);setFoto(i,k,j,{id:up.id,raw:1,noStamp:false,pegada:0});refreshFotos(i);scheduleDraft();toast("Listo: la foto lleva ahora el estampe de la app con los datos del punto.")}
     catch(err){toast("No se pudo re‑estampar: "+(err.message||err));refreshFotos(i)}})();return}
-  const ra=e.target.closest("[data-frestall]");
+  const ra=e.target.closest("[data-frestall]");if(ra&&!e.target.closest("#form"))return;
   if(ra){const i=foOf(ra),k=ra.dataset.frestall;const it=own(i);const sl=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]});const js=sl.map((x,j)=>conEstPropio(x,k)?j:-1).filter(j=>j>=0);if(!js.length)return;
     if(!ra.dataset.ok){ra.dataset.ok="1";ra.textContent=`¿Borrar el estampe de ${js.length} fotos? Toca otra vez`;return}ra.disabled=true;
     (async()=>{let ok=0,no=0;for(const j of js){ra.textContent=`Re‑estampando… ${ok+no+1}/${js.length}`;const s=fotoSlots(own(i),fotoGrupos(own(i)).find(g=>g.k===k)||{k,caps:[]})[j];
@@ -3112,7 +3127,7 @@ $("form").addEventListener("submit",async e=>{
     materialTub:$("iMatTub").value,
     coord:$("iCoord").value.trim(),
     coordPatio:$("iCoordPatio").value.trim(),
-    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",repsExt:puntoF.repsExt||[],camisas:(puntoF.camisas||[]).slice(0,camN()-1).map(c=>({dr:c.dr||"",tipoReparacion:c.tipoReparacion||"",espesor:c.espesor||"",material:c.material||""})),
+    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",repsExt:puntoF.repsExt||[],camisas:(puntoF.camisas||[]).slice(0,camN()-1).map(c=>({dr:c.dr||"",tipoReparacion:c.tipoReparacion||"",espesor:c.espesor||"",material:c.material||"",coord:c.coord||""})),
     fecha:$("iFecha").value,
     pk:$("iPk").value.trim(),
     dr:$("iDr").value.trim(),
@@ -3527,7 +3542,7 @@ async function generarReporte(r,modo){
   // varias camisas: cada camisa 2…n se genera aparte (con su DR, tipo, espesor y material, fórmulas ya resueltas) y sus hojas entran a este libro
   const nCamR=r._sub?1:(r.camisas||[]).length+1,camDe=x=>Math.min(+x.cam||1,nCamR);const pqsCam=[];
   if(nCamR>1&&modo!=="fotos"){for(let k=2;k<=nCamR;k++){const c=r.camisas[k-2]||{},its=(r.items||[]).filter(x=>camDe(x)===k);if(!its.length)continue;
-      const sr={...r,_sub:true,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,items:its};
+      const sr={...r,_sub:true,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,coord:c.coord||r.coord,items:its};
       const bl=await generarReporte(sr,modo==="borrador"?"borrador":"valores");const x=await leerExcelExt(await bl.arrayBuffer());
       const sel=x.hojas.filter(h=>!h.oculta&&!/^matriz/i.test(h.nombre)&&!/ANEX|PORTADA/i.test(h.nombre));
       const pq=await paqueteExt(x,sel,`Camisa ${k}`);pq.hojas.forEach(h=>{const sf=` C${k}`;h.nombre=h.nombre.replace(/ C\d$/,"").slice(0,31-sf.length)+sf;h.cam=k});pqsCam.push(pq)}
@@ -4173,7 +4188,7 @@ async function generarInforme(r){
   // varias camisas: cada camisa 2…n se llena aparte (con su DR, tipo, espesor y material) y sus secciones entran a este informe
   const nCamW=r._sub?1:(r.camisas||[]).length+1,camDeW=x=>Math.min(+x.cam||1,nCamW);const subsW=[];
   if(nCamW>1){for(let k=2;k<=nCamW;k++){const c=r.camisas[k-2]||{},its=(r.items||[]).filter(x=>camDeW(x)===k);if(!its.length)continue;
-      const o=await generarInforme({...r,_sub:true,_camN:k,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,items:its});if(o)subsW.push({k,...o})}
+      const o=await generarInforme({...r,_sub:true,_camN:k,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,coord:c.coord||r.coord,items:its});if(o)subsW.push({k,...o})}
     r={...r,_camN:1,items:(r.items||[]).filter(x=>camDeW(x)===1)}}
   r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
   const plantilla=await window.__plantillaWord?.();if(!plantilla)throw new Error("No hay plantilla del informe en este equipo. Abra la app con internet y toque 🔄 Sincronizar para descargarla.");
