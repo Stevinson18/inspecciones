@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v143";
+const LOCAL=!!window.__LOCAL;const APPV="v144";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2354,11 +2354,25 @@ async function borrarEstampe(blob){const bm=await createImageBitmap(blob);const 
   // caja del estampe en la foto grande, con margen
   const pad=Math.round(H*0.012),X0=Math.max(0,Math.floor(xa/ks)-pad),X1=Math.min(W,Math.ceil(xb/ks)+pad),Y0=Math.max(0,Math.floor((ya+y0)/ks)-pad),Y1=Math.min(H,Math.ceil((yb+y0)/ks)+pad),bw=X1-X0,bh=Y1-Y0;
   if(bw<8||bh<8)return null;
-  // se tapa con la franja de foto que está justo encima, reflejada (sin letras), y se difumina el borde
-  const sh=Math.min(bh,Y0);if(sh>4){g.save();g.beginPath();g.rect(X0,Y0,bw,bh);g.clip();for(let yy=Y0;yy<Y1;yy+=sh){g.save();g.translate(0,yy+Math.min(sh,Y1-yy));g.scale(1,-1);g.drawImage(c,X0,Y0-sh,bw,sh,X0,0,bw,Math.min(sh,Y1-yy)*sh/Math.min(sh,Y1-yy));g.restore()}g.restore()}
-  else{g.fillStyle="#555";g.fillRect(X0,Y0,bw,bh)}
-  const R=Math.max(2,Math.round(H/260));g.save();g.filter=`blur(${R}px)`;g.drawImage(c,X0,Y0,bw,bh,X0,Y0,bw,bh);g.restore();
-  const e=Math.round(R*3);g.save();g.filter=`blur(${R*2}px)`;g.beginPath();g.rect(X0-e,Y0-e,bw+2*e,2*e);g.rect(X0-e,Y0,2*e,bh);g.rect(X1-e,Y0,2*e,bh);g.clip();g.drawImage(c,0,0);g.restore();
+  // solo se rellenan las letras (y su sombra) con el color de alrededor, trabajando en una copia chica (rápido) y suavizado
+  const sc=Math.min(1,500/bw),sw=Math.max(8,Math.round(bw*sc)),sh2=Math.max(8,Math.round(bh*sc));
+  const t=document.createElement("canvas");t.width=sw;t.height=sh2;const tg=t.getContext("2d",{willReadFrequently:true});tg.drawImage(c,X0,Y0,bw,bh,0,0,sw,sh2);
+  const D=tg.getImageData(0,0,sw,sh2),q=D.data,N=sw*sh2,M0=new Uint8Array(N);
+  for(let i=0;i<N;i++){const r=q[i*4],gg=q[i*4+1],b=q[i*4+2],mn=Math.min(r,gg,b),mx=Math.max(r,gg,b);if(mn>175&&mx-mn<70)M0[i]=1}
+  const rd=Math.max(2,Math.round(sh2*0.035)),M=new Uint8Array(N);
+  for(let y=0;y<sh2;y++)for(let x=0;x<sw;x++)if(M0[y*sw+x])for(let dy=-rd;dy<=rd+1;dy++)for(let dx=-rd;dx<=rd+1;dx++){const yy=y+dy,xx=x+dx;if(yy>=0&&yy<sh2&&xx>=0&&xx<sw)M[yy*sw+xx]=1}
+  const Mk=M.slice();let pend=[];for(let i=0;i<N;i++)if(M[i])pend.push(i);let guard=0;
+  while(pend.length&&guard++<600){const nx=[],up=[];for(const i of pend){const x=i%sw,y=(i/sw)|0;let r=0,gg=0,b=0,n=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=sw||yy>=sh2)continue;const j=yy*sw+xx;if(M[j])continue;r+=q[j*4];gg+=q[j*4+1];b+=q[j*4+2];n++}
+      if(n>=2)up.push([i,r/n,gg/n,b/n]);else nx.push(i)}
+    if(!up.length)break;for(const[i,r,gg,b]of up){q[i*4]=r;q[i*4+1]=gg;q[i*4+2]=b;M[i]=0}pend=nx}
+  tg.putImageData(D,0,0);
+  // relleno suavizado, recortado con la máscara de las letras (borde difuminado)
+  const R2=Math.max(1,Math.round(rd*0.8)),f=document.createElement("canvas");f.width=sw;f.height=sh2;const fg=f.getContext("2d");fg.filter=`blur(${R2}px)`;fg.drawImage(t,0,0);fg.filter="none";
+  const mk=document.createElement("canvas");mk.width=sw;mk.height=sh2;const mg=mk.getContext("2d");const MI=mg.createImageData(sw,sh2);for(let i=0;i<N;i++){MI.data[i*4+3]=Mk[i]?255:0}mg.putImageData(MI,0,0);
+  const mk2=document.createElement("canvas");mk2.width=sw;mk2.height=sh2;const m2=mk2.getContext("2d");m2.filter=`blur(${R2}px)`;m2.drawImage(mk,0,0);m2.filter="none";m2.drawImage(mk,0,0);
+  fg.globalCompositeOperation="destination-in";fg.drawImage(mk2,0,0);
+  g.imageSmoothingQuality="high";g.drawImage(f,0,0,sw,sh2,X0,Y0,bw,bh);
   return await new Promise(ok=>c.toBlob(ok,"image/jpeg",0.9))}
 window.__borrarEstampe=borrarEstampe;
 function estampar(g,W,H,lines){
