@@ -2078,7 +2078,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v139";
+const LOCAL=!!window.__LOCAL;const APPV="v140";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2101,17 +2101,20 @@ async function leerMedida(blob,i,m){const sm=await sampleP().catch(()=>null);con
     const r=await sm.json(m.k==="tSup"?`La foto muestra un termómetro (de contacto, de carátula o infrarrojo) midiendo la temperatura de la superficie de una tubería. Lee la temperatura que marca el instrumento y conviértela a grados Celsius si está en °F. Responde únicamente JSON: {"valor": número o null}`:m.k==="luzUV"?`La foto muestra un radiómetro UV-A midiendo la intensidad de una lámpara de luz negra (ultravioleta). Lee el valor que marca en µW/cm² (si está en mW/cm² multiplícalo por 1000; si dice x10 o x100, multiplícalo). Responde únicamente JSON: {"valor": número o null}`:`La foto muestra un luxómetro midiendo la intensidad de luz. Lee el valor que marca (en lux; si dice x10 o x100, multiplícalo). Responde únicamente JSON: {"valor": número o null}`,{images:[img]});
     const v=r?.valor;if(v!=null&&isFinite(+v)){const it=own(i);if(it&&!it[m.k]){it[m.k]=String(Math.round(+v*10)/10).replace(".",",");scheduleDraft();toast(`${m.l}: ${it[m.k]} ${m.u} (leído de la foto, revíselo)`)}}else foco()}
   catch(e){foco()}finally{leyendo.delete(`${i}|${m.k}`);refreshFotos(i)}}
+const REG_FOTOS=["ZSI","PAUTI","PAUTX","SCI"];
+// foto que trae su propio estampe (de la cámara u otra app, pegada o importada): se le puede borrar y poner el de la app
+const conEstPropio=(s,k)=>!!s?.id&&(!s.raw||!!s.pegada||(!!s.noStamp&&!REG_FOTOS.includes(k)));
 function fotosHtml(it,i,only){
   const gs=fotoGrupos(it).filter(g=>!only||only.includes(g.k));
   if(!gs.length)return`<span class="label">Fotos del reporte</span><p class="note">Marca las técnicas (PT, MT…) para ver las fotos que pide cada reporte.</p>`;
   const can=!!assets&&!readOnly;
   return gs.map(gr=>{const sl=fotoSlots(it,gr), n=sl.filter(s=>s.id).length;
-    return`<div class="fgrp"><div class="fhead"><span class="label">${esc(gr.t)}</span><span class="cnt${gr.min&&n<gr.min?" low":""}">${n}${gr.min?` de ${gr.min} mínimo`:n===1?" foto":" fotos"}</span></div>
+    return`<div class="fgrp"><div class="fhead"><span class="label">${esc(gr.t)}</span><span class="cnt${gr.min&&n<gr.min?" low":""}">${n}${gr.min?` de ${gr.min} mínimo`:n===1?" foto":" fotos"}</span>${(nE=>can&&nE>=2?`<button type="button" class="btn small ghost" data-frestall="${gr.k}" title="Borra el estampe que traen estas fotos (fecha, PK, línea de otra app) y les pone el de la app con los datos de este punto">↻ Re‑estampar las ${nE}</button>`:"")(sl.filter(x=>conEstPropio(x,gr.k)).length)}</div>
     <div class="fgrid">${sl.map((s,j)=>{const key=`${i}|${gr.k}|${j}`, busy=subiendo.has(key);
       const vacia=can?`<div class="fimg fpick">${busy?`<span class="busy">Subiendo…</span>`:""}<span class="num">${j+1}</span><button type="button" class="fbtn" data-fcam="${gr.k}" data-j="${j}">📷 Cámara</button><button type="button" class="fbtn" data-fgal="${gr.k}" data-j="${j}">🖼 Galería</button><button type="button" class="fbtn" data-fpaste="${gr.k}" data-j="${j}" title="Pega una imagen copiada (por ejemplo de un Excel o de WhatsApp)">📋 Pegar</button></div>`
         :`<div class="fimg"><span class="cam" aria-hidden="true">📷</span><span>Sin foto</span><span class="num">${j+1}</span></div>`;
       return`<div class="fslot${s.id?" has":""}">${s.id?`<button type="button" class="fimg" data-fshot="${gr.k}" data-j="${j}" aria-label="Ver foto ${j+1}"><img src="${esc(fotoMini(s.id))}" alt="" loading="lazy" decoding="async">${stampHtml(s,lugarDe(i,gr.k,s),fechaIt(i))}<span class="num">${j+1}</span>${busy?`<span class="busy">Subiendo…</span>`:""}</button>`:vacia}
-      ${s.id&&(!s.raw||s.pegada)&&!readOnly&&assets?`<button type="button" class="fstog off" data-frest="${gr.k}" data-j="${j}" title="Borra el estampe que trae la foto y le pone el de la app con los datos del punto">↻ Re‑estampar</button>`:""}
+      ${conEstPropio(s,gr.k)&&!readOnly&&assets?`<button type="button" class="fstog off" data-frest="${gr.k}" data-j="${j}" title="Borra el estampe que trae la foto y le pone el de la app con los datos del punto">↻ Re‑estampar</button>`:""}
       ${s.id&&s.raw&&!readOnly?`<button type="button" class="fstog${s.noStamp?" off":""}" data-fstog="${gr.k}" data-j="${j}" aria-pressed="${!s.noStamp}" title="Activar o quitar el estampado de esta foto">${s.noStamp?"Sin estampe":"Estampe ✓"}</button>`:""}
       ${s.id&&s.raw&&!s.noStamp&&!(s.cam&&s.gps)&&conLugarFoto(it)?(l=>`<button type="button" class="flug${l==="patio"?" pat":""}" data-flug="${gr.k}" data-j="${j}" title="Lugar del estampe de esta foto (coordenadas de campo o de patio). Toca para cambiarlo"${readOnly?" disabled":""}>📍 ${l==="patio"?"Patio":"Campo"}</button>`)(lugarDe(i,gr.k,s)):""}
       ${s.id&&s.raw&&!s.noStamp?`<label class="ffecha${s.fi?" propia":""}" title="Fecha que sale en el estampe de esta foto"><span>Fecha</span><input type="date" data-ffecha="${gr.k}" data-j="${j}" value="${esc(s.fi||fechaIt(i)||"")}"${readOnly?" disabled":""}></label>`:""}
@@ -2833,6 +2836,12 @@ $("form").addEventListener("click",e=>{
     (async()=>{try{const nb=await borrarEstampe(await blobFoto(s.id));if(!nb){toast("No encontré un estampe en la parte de abajo de esa foto.");refreshFotos(i);return}
       const up=await assets.upload(nb,{type:"image/jpeg"});fotosQuitadas.add(s.id);setFoto(i,k,j,{id:up.id,raw:1,noStamp:false,pegada:0});refreshFotos(i);scheduleDraft();toast("Listo: la foto lleva ahora el estampe de la app con los datos del punto.")}
     catch(err){toast("No se pudo re‑estampar: "+(err.message||err));refreshFotos(i)}})();return}
+  const ra=e.target.closest("[data-frestall]");
+  if(ra){const i=foOf(ra),k=ra.dataset.frestall;const it=own(i);const sl=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]});const js=sl.map((x,j)=>conEstPropio(x,k)?j:-1).filter(j=>j>=0);if(!js.length)return;
+    if(!ra.dataset.ok){ra.dataset.ok="1";ra.textContent=`¿Borrar el estampe de ${js.length} fotos? Toca otra vez`;return}ra.disabled=true;
+    (async()=>{let ok=0,no=0;for(const j of js){ra.textContent=`Re‑estampando… ${ok+no+1}/${js.length}`;const s=fotoSlots(own(i),fotoGrupos(own(i)).find(g=>g.k===k)||{k,caps:[]})[j];
+        try{const nb=await borrarEstampe(await blobFoto(s.id));if(!nb){no++;continue}const up=await assets.upload(nb,{type:"image/jpeg"});fotosQuitadas.add(s.id);setFoto(i,k,j,{id:up.id,raw:1,noStamp:false,pegada:0});ok++}catch(err){no++}}
+      refreshFotos(i);scheduleDraft();toast(`Listo: ${ok} ${ok===1?"foto lleva":"fotos llevan"} ahora el estampe de la app con los datos del punto.${no?` En ${no} no encontré estampe abajo: revísalas.`:""}`)})();return}
   const lg=e.target.closest("[data-flug]");
   if(lg){const i=foOf(lg),k=lg.dataset.flug,j=+lg.dataset.j;const it=own(i);const s=fotoSlots(it,fotoGrupos(it).find(g=>g.k===k)||{k,caps:[]})[j];
     if(s?.id){setFoto(i,k,j,{lug:lugarDe(i,k,s)==="patio"?"campo":"patio"});refreshFotos(i);scheduleDraft()}return}
