@@ -551,7 +551,7 @@ const SOLD_ACTS={"PT soldaduras":{tec:["PT"],t9:"Soldaduras",lab:"PT soldaduras"
 const PUNTO=["Programado","En ejecución","Terminado","Suspendido"];
 const PLAZO_H=24;
 const BASES=["Puerto Boyacá","Mansilla","Villavicencio","Cúcuta","Yopal","Tocancipá","Barrancabermeja"];
-const TIPOS_REP=["Ilícita","C&E","Camisa Tipo A","Camisa Tipo Sobre Anillos","Camisa Tipo B directa","Camisa Puenteada","Camisa seccionada o armadillo"];
+const TIPOS_REP=["Ilícita","C&E","TOR","Camisa Tipo A","Camisa Tipo Sobre Anillos","Camisa Tipo B directa","Camisa Puenteada","Camisa seccionada o armadillo"];
 const LENS=["Camisa directa","Camisa armadillo","Camisa sobre anillos","Camisa sobre anillos sobre venteo","Camisa doble anillo sobre existente","Camisa sobre anillo y camisa existente","Camisa puenteada","Ilícita"];
 const ESPESORES=["0,250","0,277","0,312","0,322","0,330","0,340","0,344","0,365","0,375","0,400","0,406","0,438","0,500","0,562","0,594","0,625","0,656","0,688","0,719","0,750","0,812","0,844","0,864","0,875"];
 const MATERIALES=["Grado A","Grado B","X46","X52","X56","X60","X65","X65Q","X70"];
@@ -571,7 +571,8 @@ const REPS={
   "Camisa sobre anillo y camisa existente":{params:[["cascota","¿Hay cascota bajo la sobre camisa?",true,0,0,"yesno"],["exTipo","Tipo de camisa existente (hace de segundo anillo)","Camisa sobre anillos",0,0,"sel",["Camisa sobre anillos","Camisa seccionada","Camisa directa","Camisa armadillo","Camisa puenteada","Otra"]],["exLado","¿A qué lado queda la camisa existente? (el flujo va a la derecha)","Aguas abajo (derecha)",0,0,"sel",["Aguas arriba (izquierda)","Aguas abajo (derecha)"]]]},
   "Camisa doble anillo sobre existente":{params:[["exTipo","Tipo de camisa existente","Camisa sobre anillos",0,0,"sel",["Camisa sobre anillos","Camisa seccionada","Camisa directa","Camisa armadillo","Camisa puenteada","Otra"]],["exLado","¿A qué lado queda la camisa existente? (el flujo va a la derecha)","Aguas arriba (izquierda)",0,0,"sel",["Aguas arriba (izquierda)","Aguas abajo (derecha)"]]]},
   "Camisa puenteada":{params:[["cascota","¿Hay cascota en el espacio?",true,0,0,"yesno"],["ex1Tipo","Tipo de camisa existente 1 (izquierda)","Directa",0,0,"sel",["Directa","Sobre anillos","Armadillo","Tipo A"]],["ex2Tipo","Tipo de camisa existente 2 (derecha)","Directa",0,0,"sel",["Directa","Sobre anillos","Armadillo","Tipo A"]]]},
-  "Zona sana":{params:[["zonas","Áreas sanas",2,1,8]],act:"Zona sana"},
+  "Zona sana":{params:[["zonas","Áreas sanas",2,1,8],["valv","¿A la entrada y salida de una válvula? (AS C1 entrada · AS C2 salida)",false,0,0,"yesno"]],act:"Zona sana"},
+  "TOR":{params:[["nTor","Número de TOR",2,1,4],["fase","Soldadura inspeccionada","Weldolet – línea (TOR soldado)",0,0,"sel",["Niple – weldolet (antes de instalar)","Weldolet – línea (TOR soldado)"]],["lJ1","Longitud soldadura niple – weldolet (mm)","",0,0,"num"],["lJ2","Longitud soldadura weldolet – línea (mm)","",0,0,"num"],["hora","Posición del TOR (hora técnica)","12:00",0,0,"txt"]]},
   "Biseles":{params:[],act:"Biseles"},
   "Tubería nueva":{params:[["ids","Identificación de los tubos (ej: 269, 270)","",0,0,"txt"],["tubos","Tubos inspeccionados",1,1,20],["extremo","Cada extremo (mm, todo el perímetro)","110",0,0,"num"],["centro","Centro (mm)","3000",0,0,"num"],["largoTubo","Largo del tubo (m, opcional)","",0,0,"num"]],act:"Tubería nueva"},
   "Corte y empalme":{params:[["venteos","Venteos",2,0,8],["drenajes","Drenajes",1,0,6],["camisas","¿Zona para camisas sobre venteos?",true,0,0,"yesno"]]},
@@ -947,6 +948,17 @@ function drawRepair(rep,meta,P,compact){
     band(x0,ew,"Extremo 1",`${fm(ext)} mm · 360°`,"start");band(x1-ew,ew,"Extremo 2",`${fm(ext)} mm · 360°`,"end");band(cxa,cw,"Centro",`${fm(cen)} mm`);
     RA=x0;RB=x1;if(lt&&!compact)dim(x0,x1,cy+ph/2+26,`Largo del tubo: ${fm(lt)} m`);
     titulo="Tubería nueva · metal base";resumen=`Extremos ${fm(ext)} mm (todo el perímetro) + centro ${fm(cen)} mm${nt>1?` · ${nt} tubos`:""}`;
+  } else if(tipo==="Zona sana"&&rep.valv===true){
+    // válvula al centro (bridada) y un área sana a la entrada y otra a la salida
+    const span=x1-x0,vc=W/2,fh=ph+(compact?22:40),zw=compact?40:70;
+    [[-58,-46],[36,48]].forEach(([a,b])=>{R(vc+a,cy-fh/2,10,fh,{f:P.shellHi,s:P.shellEdge,sw:1.2});R(vc+b,cy-fh/2,10,fh,{f:P.shellHi,s:P.shellEdge,sw:1.2})});
+    S.push(`<path d="M${f1(vc-36)},${f1(cy-ph/2-4)} Q${f1(vc)},${f1(cy-ph/2-18)} ${f1(vc+36)},${f1(cy-ph/2-4)} L${f1(vc+36)},${f1(cy+ph/2+4)} Q${f1(vc)},${f1(cy+ph/2+18)} ${f1(vc-36)},${f1(cy+ph/2+4)} Z" style="fill:url(#gS);stroke:#3f464a;stroke-width:1.4"/>`);
+    R(vc-20,cy-ph/2-(compact?26:36),40,compact?12:20,{f:P.shellHi,s:P.shellEdge,sw:1.2,rx:2});
+    const xa=x0+span*0.2-zw/2,xb=x0+span*0.8-zw/2;RA=xa;RB=xb+zw;
+    zona(xa,zw,"AS C1","left");zona(xb,zw,"AS C2","right");
+    if(!compact){T(xa+zw/2,cy+ph/2+22,"Entrada",{s:13,w:700,c:P.ink});T(xb+zw/2,cy+ph/2+22,"Salida",{s:13,w:700,c:P.ink});T(vc,cy+fh/2+18,"Válvula",{s:12,w:700});
+      const fy=py-30;T(vc-90,fy+4,"Flujo",{a:"end",s:13,w:700,c:P.ink});L(vc-80,fy,vc+60,fy,{s:P.ink,sw:2});S.push(`<path d="M${vc+60},${fy-6} L${vc+72},${fy} L${vc+60},${fy+6} Z" style="fill:${P.ink}"/>`)}
+    titulo="Zona sana";resumen="Entrada (AS C1) y salida (AS C2) de la válvula";
   } else if(tipo==="Zona sana"){
     const n=nInt(rep.zonas,2,1,8), zw=36, span=x1-x0;
     const a=x0+span*0.2, b=x0+span*0.76, step=n>1?(b-a)/(n-1):0;
@@ -1173,6 +1185,17 @@ function drawRepair(rep,meta,P,compact){
     }
     titulo=sinComp?"Camisa directa Tipo A":"Camisa directa";DL=sinComp?" (extremos de la camisa)":" (C1 a C2)";
     resumen=(sinComp?"Sin soldaduras de compromiso":"Soldaduras de compromiso C1–C2")+(nc?` · ${nc} ${nc>1?"sobrecamisas superpuestas":"sobrecamisa encima"}`:"");
+  } else if(tipo==="TOR"){
+    // TOR: weldolet soldado sobre la línea y el niple encima; en rojo la soldadura que se inspecciona
+    const n=nInt(rep.nTor,2,1,4),j1=/niple/i.test(rep.fase||""),span=x1-x0,top=py,hw=compact?18:30,nh=compact?20:42,wb=compact?34:50,wt=compact?20:28,nw=compact?13:18;
+    for(let k=0;k<n;k++){const cx=x0+span*(k+1)/(n+1);
+      S.push(`<path d="M${f1(cx-wb/2)},${f1(top)} L${f1(cx-wt/2)},${f1(top-hw)} L${f1(cx+wt/2)},${f1(top-hw)} L${f1(cx+wb/2)},${f1(top)} Z" style="fill:url(#gS);stroke:#3f464a;stroke-width:1.4"/>`);
+      R(cx-nw/2,top-hw-nh,nw,nh,{f:P.shellHi,s:P.shellEdge,sw:1.2});
+      if(j1)L(cx-wt/2-3,top-hw,cx+wt/2+3,top-hw,{s:P.l1,sw:5});else L(cx-wb/2-4,top,cx+wb/2+4,top,{s:P.l1,sw:5});
+      T(cx,top-hw-nh-8,`TOR #${k+1}`,{s:13,w:700});T(cx,cy+ph/2+20,j1?`J1 TOR${k+1}`:`J2 TOR${k+1}`,{s:12,w:700,c:P.bad});
+      if(k===0)RA=cx-wb/2;RB=cx+wb/2}
+    if(!compact)T(W/2,cy+ph/2+42,(j1?"J1: soldadura niple – weldolet (antes de instalar)":"J2: soldadura weldolet – línea")+(rep.hora?` · posición ${rep.hora}`:""),{s:12,c:P.muted});
+    titulo="TOR (weldolet + niple)";resumen=`${n} TOR · ${j1?"junta niple – weldolet":"junta weldolet – línea"}`;
   } else if(tipo==="Otra"){
     R(W/2-80,cy-34,160,68,{f:P.sleeve,s:P.edge,sw:1.5,d:"6 4",rx:4});T(W/2,cy+5,"Reparación",{s:13,w:700});
     titulo="Reparación";resumen=rep.nota||"Sin detalle";
@@ -1200,7 +1223,8 @@ const repLabel=rep=>{if(!rep?.tipo)return"";const t=rep.tipo;
   if(t==="Camisa doble anillo sobre existente")return`Doble anillo sobre existente (${(rep.exTipo||"Camisa sobre anillos").replace(/^Camisa /,"")}, ${/abajo/.test(rep.exLado||"")?"aguas abajo":"aguas arriba"})`;
   if(t==="Camisa puenteada")return"Camisa puenteada";
   if(t==="Camisa directa"){const nc=nInt(rep.capas,0,0,3);return nc?`Camisa directa + ${nc} sobre`:"Camisa directa"}
-  if(t==="Zona sana")return`Zona sana · ${nInt(rep.zonas,2,1,8)} áreas`;
+  if(t==="Zona sana")return rep.valv===true?"Zona sana · entrada y salida de válvula":`Zona sana · ${nInt(rep.zonas,2,1,8)} áreas`;
+  if(t==="TOR"){const n=nInt(rep.nTor,2,1,4);return`TOR · ${n} · ${/niple/i.test(rep.fase||"")?"niple – weldolet":"weldolet – línea"}`}
   if(t==="Tubería nueva"){const n=nInt(rep.tubos,1,1,20);return`Tubería nueva · extremos ${String(rep.extremo||110).replace(".",",")} mm + centro ${String(rep.centro||3000).replace(".",",")} mm${n>1?` · ${n} tubos`:""}`}
   if(t==="Biseles"&&rep.tipoCamisa==="cascota"){const n=nInt(rep.nCas,1,1,12);return`Biseles rectos · ${n} ${n===1?"cascota":"cascotas"}`}
   if(t==="Biseles"&&rep.mb)return`MT metal base · ${rep.tipoCamisa==="anilloex"?(+rep.nAn===2?"doble anillo + existente":"anillo + existente"):rep.tipoCamisa==="anillos"?"sobre anillos":rep.tipoCamisa==="directa"?"camisa directa":rep.tipoCamisa==="puenteada"?"camisa puenteada":`${nInt(rep.nDir,3,1,12)} D + ${nInt(rep.nSob,nInt(rep.nDir,3,1,12)-1,0,12)} S`}`;
@@ -1465,7 +1489,8 @@ const zsAreasIt=it=>{const no=new Set(it?.zsNo||[]);return zsAreas(it?.reparacio
 function zsAreas(rep){
   if(rep?.tipo==="Corte y empalme")return layoutCE(rep).it.filter(o=>o.k==="b").map(o=>o.l);
   if(rep?.tipo==="Ilícita")return[...Array(nInt(rep.cascotas,3,1,12))].map((_,i)=>`Zona sana Cascota #${i+1}`);
-  if(rep?.tipo==="Zona sana")return[...Array(nInt(rep.zonas,2,1,8))].map((_,i)=>"AS C"+(i+1));
+  if(rep?.torSA)return[...Array(rep.torSA)].map((_,i)=>"TOR #"+(i+1));
+  if(rep?.tipo==="Zona sana")return[...Array(rep.valv===true?2:nInt(rep.zonas,2,1,8))].map((_,i)=>"AS C"+(i+1));
   return["AS C1","AS C2"];
 }
 const ZS_TEC=[["SCANC","Scan C · PAUT 0°"],["SCANA","Scan A · espesores con palpador dual"],["MT","MT · partículas magnéticas al metal base"]];
@@ -1615,10 +1640,14 @@ function h0Html(it){fixTec(it);const tec=it.tecnicas||[];
     <div class="h0calc"><p class="note">Franjas por tubo: 2 × ${String(ext).replace(".",",")} mm (extremos, todo el perímetro) + ${String(cen).replace(".",",")} mm (centro) = ${(2*ext+cen).toLocaleString("es-CO")} mm.${od?` Perímetro ${Math.round(od*25.4*Math.PI).toLocaleString("es-CO")} mm → longitud inspeccionada por tubo: ${((2*ext+cen)/100).toLocaleString("es-CO")} × ${Math.round(od*25.4*Math.PI).toLocaleString("es-CO")} = <b>${longTN(rp,$("iDiam").value).toLocaleString("es-CO")} mm</b>.`:" Ponga el diámetro para calcular la longitud."} Tubos: ${esc(tubosDe(rp).join(", "))}. Las medidas e identificación se cambian en el esquema.</p></div>`}
   const S=SOLD_ACTS[it.act],lista=S?.tec?null:S?["PAUT","PT","MT"]:TECNICAS,ro=readOnly?" disabled":"";
   return`<span class="label">Técnicas de inspección ${it.act==="12H"?"12 horas":it.act==="0H"?"0 horas":S?.mom?S.mom.trim():"a soldaduras"}</span>
-  ${lista?`<div class="picks">${lista.map(t=>`<label class="pick"><input type="checkbox" data-tec="${t}"${tec.includes(t)?" checked":""}><span>${t}</span></label>`).join("")}</div>`:`<p class="note">Técnica: ${S.tec[0]==="PT"?"líquidos penetrantes (PT)":"partículas magnéticas (MT)"} a las soldaduras del esquema. Marca abajo a cuáles se les hizo.</p>`}
+  ${lista?`<div class="picks">${lista.map(t=>`<label class="pick"><input type="checkbox" data-tec="${t}"${tec.includes(t)?" checked":""}><span>${t==="UTME"?"Scan A (UTME)":t}</span></label>`).join("")}</div>`:`<p class="note">Técnica: ${S.tec[0]==="PT"?"líquidos penetrantes (PT)":"partículas magnéticas (MT)"} a las soldaduras del esquema. Marca abajo a cuáles se les hizo.</p>`}
   ${S||nInt(it.juntasTT,0,0,40)?`<label class="f"><span class="label">Juntas a tope tubo-tubo (J1, J2…)</span><input class="field mono" type="number" min="0" max="40" inputmode="numeric" data-jtt value="${nInt(it.juntasTT,0,0,40)}"${ro}></label><p class="note">Se suman a las soldaduras del esquema. Si el tramo no tiene camisa deja el esquema en «Corte y empalme»; si incluye camisa, escoge su esquema y salen las dos.</p>`:""}
   ${tec.includes("PAUT")?`<span class="label">PAUT a las soldaduras</span><div class="picks">${[["LONG","Longitudinales"],["CIRC","Circunferenciales"]].map(([k,l])=>`<label class="pick"><input type="checkbox" data-pautt="${k}"${(it.pautSin||{})[k]?"":" checked"}${readOnly?" disabled":""}><span>${l}</span></label>`).join("")}</div>`:""}
+  ${tec.includes("UTME")&&it.reparacion?.tipo==="TOR"?saTorHtml(it):""}
   <div class="h0calc">${h0CalcHtml(it)}</div>`}
+// Scan A alrededor de cada TOR ya soldado: 12 lecturas de espesor (mm) por TOR
+function saTorHtml(it){const n=nInt(it.reparacion?.nTor,2,1,4),ro=readOnly?" disabled":"";return[...Array(n)].map((_,q)=>{const a=`TOR #${q+1}`,v=(it.saLect||{})[a]||[];
+  return`<span class="label">Scan A · ${a} · espesores (mm) alrededor de la soldadura weldolet – línea</span><div class="grid4">${[...Array(12)].map((_,k)=>`<label class="f"><span class="label">${k+1}</span><input class="field mono" inputmode="decimal" data-sal="${a}" data-k="${k}" value="${esc(v[k]??"")}"${ro}></label>`).join("")}</div>`}).join("")}
 // ---------- equipos y consumibles (catálogo reutilizable) ----------
 const EQ_CAMPOS={
   PT:[["marcaKit","Marca kit penetrante","Met-L-Chek"],["tipoPen","Tipo de penetrante","Tipo II - Visibles"],["metodo","Método de examinación","C - Removible con solvente"],["limpiador","Limpiador","E-59A"],["loteLimp","Lote limpiador","35881"],["revelador","Revelador","D-70"],["loteRev","Lote revelador","37233"],["penetrante","Penetrante","VP-31A"],["lotePen","Lote penetrante","18394"],["tPen","Tiempo penetración","10 min"],["tRev","Tiempo revelado","10 min"]],
@@ -1993,6 +2022,7 @@ function juntasDe(rep,tipoA,it){
   const out=[];const t=rep?.tipo;
   const L=pre=>[`${pre}L1`,`${pre}L2`].forEach(id=>out.push({id,tipo:"long",lados:["Lado superior","Lado inferior"]}));
   const C=(id,a,b)=>out.push({id,tipo:"circ",lados:[a,b]});
+  if(t==="TOR"){const n=nInt(rep.nTor,2,1,4),j1=/niple/i.test(rep.fase||"");for(let k=1;k<=n;k++)j1?C(`J1 TOR${k}`,"Lado niple","Lado weldolet"):C(`J2 TOR${k}`,"Lado weldolet","Lado tubo");return out}
   if(t==="Camisa directa"){L("");if(!tipoA){C("C1","Lado camisa","Lado tubo");C("C2","Lado camisa","Lado tubo")}
     for(let k=1;k<=nInt(rep.capas,0,0,3);k++){L(`SC${k} `);C(`SC${k} C1`,"Lado sobrecamisa","Lado tubo");C(`SC${k} C2`,"Lado sobrecamisa","Lado tubo")}}
   else if(t==="Camisa armadillo"){armPz(rep).forEach(p=>L(`${p.nm} `));armCirc(rep,tipoA).sort((a,b)=>+a.id.slice(1)-+b.id.slice(1)).forEach(c=>C(c.id,...c.lados))}
@@ -2125,7 +2155,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v149";
+const LOCAL=!!window.__LOCAL;const APPV="v150";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2609,7 +2639,8 @@ function defaultRep0(act,gg){
   const g=gg??$("iTipoRep").value;
   const camisa={"Camisa seccionada o armadillo":"Camisa armadillo","Camisa Tipo Sobre Anillos":"Camisa sobre anillos","Camisa Puenteada":"Camisa puenteada","Camisa Tipo B directa":"Camisa directa","Camisa Tipo A":"Camisa directa","C&E":"Corte y empalme","Ilícita":"Ilícita"}[g];
   if(act==="Ilícitas")return{tipo:"Ilícita"};
-  if(act==="Zona sana")return{tipo:g==="C&E"?"Corte y empalme":"Zona sana"};
+  if(act==="Zona sana")return g==="TOR"?{tipo:"Zona sana",zonas:2,valv:true}:{tipo:g==="C&E"?"Corte y empalme":"Zona sana"};
+  if(g==="TOR"&&["Inspección de camisa","0H","12H",...Object.keys(SOLD_ACTS)].includes(act))return{tipo:"TOR",nTor:2,fase:act==="0H"||act==="12H"?"Weldolet – línea (TOR soldado)":"Niple – weldolet (antes de instalar)",hora:"12:00"};
   if(esTN(act))return{tipo:"Tubería nueva",tubos:1,extremo:"110",centro:"3000",largoTubo:""};
   if(act==="MT metal base camisa"){const b=defaultRep("Biseles",g==="Ilícita"?"Camisa Tipo B directa":g);return{...b,mb:true}}
   if(act==="Biseles"&&g==="Ilícita")return{tipo:"Biseles",tipoCamisa:"cascota",nCas:1,unidad:"pulg"};
@@ -3156,7 +3187,9 @@ $("iFecha").addEventListener("focus",()=>{fechaPrev=$("iFecha").value});
 $("itemsBox").addEventListener("change",e=>{if(e.target.dataset.f==="inspFecha"){syncCards();refreshAllFotos()}});
 $("iFecha").addEventListener("change",()=>{syncCards();refreshAllFotos()});
 $("iFecha").addEventListener("change",()=>{const nv=$("iFecha").value;document.querySelectorAll('#itemsBox [data-f="inspFecha"]').forEach(x=>{if(!x.value||x.value===fechaPrev)x.value=nv});fechaPrev=nv;syncCards()});
-$("itemsBox").addEventListener("input",e=>{if((e.target.dataset.zsl!=null||e.target.dataset.zsmm!=null)&&e.target.value.includes(".")){const t=e.target,p=t.selectionStart;t.value=t.value.replace(/\./g,",");try{t.setSelectionRange(p,p)}catch{}} // teclado numérico con punto → coma
+$("itemsBox").addEventListener("input",e=>{if(e.target.dataset.sal!=null){if(e.target.value.includes(".")){const t=e.target,p=t.selectionStart;t.value=t.value.replace(/\./g,",");try{t.setSelectionRange(p,p)}catch{}}
+  const c=e.target.closest(".itcard"),it=c&&formItems[+c.dataset.i];if(it){const a=e.target.dataset.sal,L={...(it.saLect||{})};(L[a]=[...(L[a]||[])])[+e.target.dataset.k]=e.target.value.trim();it.saLect=L;scheduleDraft()}return}
+  if((e.target.dataset.zsl!=null||e.target.dataset.zsmm!=null)&&e.target.value.includes(".")){const t=e.target,p=t.selectionStart;t.value=t.value.replace(/\./g,",");try{t.setSelectionRange(p,p)}catch{}} // teclado numérico con punto → coma
 if(e.target.dataset.zsmm!=null){const h=e.target.closest(".grid2")?.querySelector("[data-zscost]"),hr=mmAHora(e.target.value,$("iDiam").value);if(h){h.value=hr;const c=e.target.closest(".itcard");if(c)zsSync(c,+c.dataset.i)}return}if(e.target.dataset.zsl!=null||e.target.dataset.zscost!=null||e.target.dataset.zsd!=null){const c=e.target.closest(".itcard");if(c)zsSync(c,+c.dataset.i);return}if(e.target.dataset.zs==null)return;const c=e.target.closest(".itcard");if(!c)return;zsSync(c,+c.dataset.i);if(+c.dataset.i===active&&!$("drawWrap").hidden)updateDrawing()});
 $("iCons").addEventListener("input",()=>{if(!$("drawWrap").hidden)updateDrawing()});
 // el cálculo de 0 horas depende del diámetro, el espesor y el tipo de camisa del punto
@@ -3519,10 +3552,10 @@ function largoSeccion(rep,id){const u=rep.unidad||"cm",lg=rep.largos||{};const m
   if(/anillos/.test(t||"")){if(/^A\d/.test(id))return mmv(lg.an?.[0]);if(/^SC/.test(id))return mmv(lg.sc?.[0])}return null}
 // cascota circular: la soldadura de filete va por todo su perímetro (π·Ø)
 const perCascota=(u,v)=>{const n=num(v);return n==null?null:Math.round(Math.PI*n*(U2MM[u||"cm"]||10))};
-function largoJunta(rep,j,diam,esp){if(j.tipo==="long")return largoSeccion(rep,j.id);if(j.tope){const D=odOf(diam);return D?Math.round(Math.PI*D*25.4):null}
+function largoJunta(rep,j,diam,esp){if(rep?.tipo==="TOR"){const v=num(/^J1/.test(j.id)?rep.lJ1:rep.lJ2);return v!=null?Math.round(v):null}if(j.tipo==="long")return largoSeccion(rep,j.id);if(j.tope){const D=odOf(diam);return D?Math.round(Math.PI*D*25.4):null}
   if(rep?.tipo==="Ilícita"){const i=+(j.id.match(/#(\d+)/)||[])[1];return perCascota(rep.unidad||"cm",rep.largos?.cas?.[i-1])}
   const D=odOf(diam),t=num(esp);if(!D||t==null)return null;if(rep?.tipo==="Camisa sobre anillos"&&rep.dobles===true){const f={C1:2,C2:2,C3:4,C4:4,C5:6,C6:6}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa sobre anillo y camisa existente"){const f=aeF(rep)[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}if(rep?.tipo==="Camisa doble anillo sobre existente"){const q=dbIds(rep),f={[q.SCEX]:6,[q.SCA2]:6,[q.A2A1]:4,[q.A1T]:2}[j.id];if(f)return Math.round(Math.PI*(D+f*t)*25.4)}{const k=+(j.id.match(/^SC(\d+) C/)||[])[1];if(k)return Math.round(Math.PI*(D+2*(k+1)*t)*25.4)}const sobre=(j.lados[0]!=="Lado camisa"&&j.lados[0]!=="Lado anillo")||j.lados[1]==="Lado camisa existente";return Math.round(Math.PI*(D+(sobre?4:2)*t)*25.4)}
-function descCamisa(r,rep){if(rep?.tipo==="Ilícita")return nInt(rep.cascotas,3,1,12)>1?"cascotas":"cascota";const A=r.tipoReparacion==="Camisa Tipo A"?"tipo A":"tipo B";const t=rep?.tipo||"";
+function descCamisa(r,rep){if(rep?.tipo==="TOR"){const n=nInt(rep.nTor,2,1,4);return`instalación de ${n>1?n+" TOR":"TOR"} (weldolet + niple)`}if(rep?.tipo==="Ilícita")return nInt(rep.cascotas,3,1,12)>1?"cascotas":"cascota";const A=r.tipoReparacion==="Camisa Tipo A"?"tipo A":"tipo B";const t=rep?.tipo||"";
   return t==="Camisa sobre anillo y camisa existente"?`camisa ${A} sobre anillo instalada contra la camisa existente${rep.exTipo&&rep.exTipo!=="Otra"?` (${rep.exTipo.replace(/^Camisa /,"").toLowerCase()})`:""}, que hace de segundo anillo`:t==="Camisa doble anillo sobre existente"?`camisa ${A} con doble anillo instalada sobre la camisa existente${rep.exTipo&&rep.exTipo!=="Otra"?` (${rep.exTipo.replace(/^Camisa /,"").toLowerCase()})`:""}`:t==="Camisa armadillo"?`camisa ${A} seccionada`:/anillos/.test(t)?`camisa ${A} sobre anillos${rep.dobles===true?" dobles (anillo sobre anillo a cada lado)":""}`:t==="Camisa puenteada"?`camisa ${A} puenteada`:(nInt(rep?.capas,0,0,3)?`camisa ${A} con ${nInt(rep.capas,0,0,3)} ${nInt(rep.capas,0,0,3)>1?"sobrecamisas superpuestas":"sobrecamisa superpuesta"}`:`camisa ${A}`)}
 const realizoDe=it=>inspList(it.inspectores)[0]||"";
 // biseles de la camisa: id y longitud de cada bisel
@@ -3613,7 +3646,9 @@ async function generarReporte(r,modo){
       const sel=x.hojas.filter(h=>!h.oculta&&!/^matriz/i.test(h.nombre)&&!/ANEX|PORTADA/i.test(h.nombre));
       const pq=await paqueteExt(x,sel,`Camisa ${k}`);pq.hojas.forEach(h=>{const sf=` C${k}`;h.nombre=h.nombre.replace(/ C\d$/,"").slice(0,31-sf.length)+sf;h.cam=k});pqsCam.push(pq)}
     r={...r,items:(r.items||[]).filter(x=>camDe(x)===1)}}
-  r={...r,items:ligarHoras(r.items||[])};REP_PT=r;
+  r={...r,items:ligarHoras(r.items||[])};
+  // TOR soldado: el Scan A de 0 h / 12 h sale en su propio registro de espesores, uno por TOR
+  r={...r,items:r.items.flatMap(x=>["0H","12H"].includes(x.act)&&x.reparacion?.tipo==="TOR"&&(x.tecnicas||[]).includes("UTME")?[x,{...x,act:"Zona sana",zsTecs:["SCANA"],zsTec:"SCANA",zsLectA:x.saLect||{},zsLect:{},zsNo:[],ind:[],_torSA:x.act,reparacion:{tipo:"Zona sana",torSA:nInt(x.reparacion.nTor,2,1,4),torPos:x.reparacion.hora||""}}]:[x])};REP_PT=r;
   const plantilla=await window.__plantilla?.();if(!plantilla)throw new Error("No hay plantilla en este equipo. Abra la app con internet y la clave de sincronización puesta para descargarla.");
   const ents=zipLeer(await plantilla.arrayBuffer());const E=Object.fromEntries(ents.map(e=>[e.name,e]));
   const txt=async n=>!E[n]&&typeof extra!=="undefined"&&extra[n]!=null?extra[n]:new TextDecoder().decode(await inflar(E[n]));
@@ -3624,7 +3659,7 @@ async function generarReporte(r,modo){
   // copias de hojas de la plantilla (p. ej. una página de Scan A por cada área)
   let wbxM=wbx;const extra={},relsAdd=[],ctAdd=[],nClon={};let ridN=0;
   let sheetN=Math.max(...Object.values(hoja).filter(Boolean).map(f=>+f.replace("sheet",""))),drawN=Math.max(0,...Object.keys(E).map(n=>+((n.match(/^xl\/drawings\/drawing(\d+)\.xml$/)||[])[1]||0))),sheetIdMax=Math.max(...[...wbx.matchAll(/sheetId="(\d+)"/g)].map(m=>+m[1]));
-  const origenClon={};async function clonarHoja(h,nuevo,area){origenClon[nuevo]=h;const f=hoja[h],nf="sheet"+(++sheetN);
+  const origenClon={};async function clonarHoja(h,nuevo,area,tras){origenClon[nuevo]=h;const f=hoja[h],nf="sheet"+(++sheetN);
     extra[`xl/worksheets/${nf}.xml`]=(await txt(`xl/worksheets/${f}.xml`)).replace(/\s+tabSelected="1"/,"").replace(/<tableParts[\s\S]*?<\/tableParts>|<tableParts[^>]*\/>/,"").replace(/(<pageSetup[^>]*?)\s+r:id="[^"]*"/,"$1").replace(/<legacyDrawing[^>]*\/>/,"");
     const rl=E[`xl/worksheets/_rels/${f}.xml.rels`]||extra[`xl/worksheets/_rels/${f}.xml.rels`]?await txt(`xl/worksheets/_rels/${f}.xml.rels`):"";const dm=rl.match(/<Relationship [^>]*Target="\.\.\/drawings\/(drawing\d+\.xml)"[^>]*\/>/);
     let r2='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
@@ -3637,7 +3672,8 @@ async function generarReporte(r,modo){
     const nr="rIdC"+(++ridN);relsAdd.push(`<Relationship Id="${nr}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/${nf}.xml"/>`);rid[nr]=nf;
     // va justo después de la original (y de sus copias anteriores); los nombres locales se corren
     const tags=[...wbxM.matchAll(/<sheet [^>]*\/>/g)];const pos=tags.findIndex(m=>m[0].match(/name="([^"]+)"/)[1].replace(/&amp;/g,"&")===h);
-    const ins=pos+1+(nClon[h]=(nClon[h]||0)+1)-1;const prev=tags[ins-1];const at=prev.index+prev[0].length;
+    const pa=tras?tags.findIndex(m=>m[0].match(/name="([^"]+)"/)[1].replace(/&amp;/g,"&")===tras):-1;
+    const ins=pa>=0?pa+1+(nClon["@"+tras]=(nClon["@"+tras]||0)+1)-1:pos+1+(nClon[h]=(nClon[h]||0)+1)-1;const prev=tags[ins-1];const at=prev.index+prev[0].length;
     wbxM=wbxM.slice(0,at)+`<sheet name="${xe(nuevo)}" sheetId="${++sheetIdMax}" r:id="${nr}"/>`+wbxM.slice(at);
     const loc=[...wbxM.matchAll(/<definedName [^>]*localSheetId="(\d+)"[^>]*>[^<]*<\/definedName>/g)].filter(m=>+m[1]===pos).map(m=>m[0]);
     wbxM=wbxM.replace(/(<definedName [^>]*localSheetId=")(\d+)(")/g,(m0,a,b,c)=>+b>=ins?a+(+b+1)+c:m0);
@@ -3819,20 +3855,21 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         const imgs=fot("SCI");for(let k=0;k<imgs.length&&k<(a.fotos||[]).length;k++)P(h,a.fotos[k],await fotoRep({...imgs[k],noStamp:imgs[k].noStamp!==false},"campo",a.fotos[k],true),"jpeg");
         ponEq(h,EQ_UT,equipo(it,"PAUT"));const pl=plan(it,"SCANC");ponEq(h,PL_SC,pl);altura(h,pl);await barrido(h,"SCANC")}}}
     if(it.act==="Zona sana"&&it.zsNo?.length&&it.reparacion)it.reparacion={...it.reparacion,zsNo:it.zsNo};
-    if(it.act==="Zona sana"&&zsT(it).includes("SCANA")){const base="4.Scan A-CAS";if(hoja[base]){const areas=zsAreasIt(it),hs=[base];
+    if(it.act==="Zona sana"&&zsT(it).includes("SCANA")){const base="4.Scan A-CAS";if(hoja[base]){const areas=zsAreasIt(it),TS=it._torSA,hs=TS?[]:[base];
+        if(TS){const tr=TS==="12H"?"16F.PAUT-LONG-CAM -6 -12H":"16F.PAUT-LONG-CAM -6";for(let k=0;k<areas.length;k++)hs.push(await clonarHoja(base,`4.Scan A TOR${k+1} ${TS}`,undefined,hoja[tr]?tr:undefined))}else
         for(let k=1;k<areas.length;k++)hs.push(await clonarHoja(base,`4.Scan A-CAS (${k+1})`));
         const pl=plan(it,"SCANA"),eq=eqDe(it,["UTME","PAUT"]),ilic=it.reparacion?.tipo==="Ilícita",imgs=fot("ZSI");
         for(let k=0;k<hs.length;k++){const h=hs[k],a=areas[k],an=ANCLAS_REP[h];visibles.add(h);await cabecera(h,it,"",true,it.reparacion);
-          C(h,"H9","Tubería");C(h,"T9","Material base - zona sana");C(h,"AH10",k+1);C(h,"AJ10",hs.length);
+          C(h,"H9",TS?"TOR (weldolet + niple)":"Tubería");C(h,"T9",TS?`Soldadura weldolet – línea TOR #${k+1} (${TS==="0H"?"0 h":"12 h"})`:"Material base - zona sana");C(h,"AH10",k+1);C(h,"AJ10",hs.length);
           C(h,"V13",num(it.zsDim?.axial)??200);C(h,"V14",num(it.zsDim?.perim)??200);ponEq(h,EQ_UT,eq);ponEq(h,PL_SA,pl);{const bc=String(eq.bloqueCal||"").trim(),sb=String(eq.serieBloque||"").trim()||(/^\d+$/.test(bc)?bc:"");if(bc&&!/^\d+$/.test(bc))C(h,"H25",bc);if(sb)C(h,"H26",num(sb)??sb);if(eq.palpador)C(h,"AC20",eq.palpador);if(eq.acoplante&&!/\//.test(eq.acoplante))C(h,"O27",eq.acoplante)}altura(h,pl);
-          const lab=/zona sana/i.test(a)?a.replace(/^zona sana/i,"Zona Sana"):`Zona Sana ${a}`;C(h,"F31",lab);
+          const lab=TS?a:/zona sana/i.test(a)?a.replace(/^zona sana/i,"Zona Sana"):`Zona Sana ${a}`;C(h,"F31",lab);
           const v=zsLectDe(it,"SCANA")[a]||[];for(let q=0;q<12;q++){C(h,"D"+(34+q),num(v[q])??"",true);C(h,"F"+(34+q),"",true);C(h,"H"+(34+q),"",true)}
           nominalCache(h);calcEsp(h,"D46","D47","D48","D34:I45",v.map(num));
           ["AM32","A57","E57","O57","S57"].forEach(c=>C(h,c,"",true));
-          const que=ilic?`Se realiza medición de espesores en la zona sana dónde se va a instalar la cascota #${k+1} que cubrirá la zona afectada por la válvula ilícita ubicada en el PK ${r.pk||""} del ${[r.sistema,r.linea].filter(Boolean).join(" ")} ${r.diametro||""} in.`
+          const que=TS?`Se realiza medición de espesores por ultrasonido (Scan A, palpador dual) alrededor de la soldadura weldolet – línea del ${lab}${it.reparacion?.torPos?` (posición ${it.reparacion.torPos})`:""}, a las ${TS==="0H"?"0 horas":"12 horas"} de soldado, ubicado en el PK ${r.pk||""} del ${[r.sistema,r.linea].filter(Boolean).join(" ")} ${r.diametro||""} in.`:ilic?`Se realiza medición de espesores en la zona sana dónde se va a instalar la cascota #${k+1} que cubrirá la zona afectada por la válvula ilícita ubicada en el PK ${r.pk||""} del ${[r.sistema,r.linea].filter(Boolean).join(" ")} ${r.diametro||""} in.`
             :`Se realiza medición de espesores por ultrasonido (Scan A, palpador dual) en la ${lab.toLowerCase()}, ubicada en el PK ${r.pk||""} del ${[r.sistema,r.linea].filter(Boolean).join(" ")} ${r.diametro||""} in.`;
           C(h,"A50",conFechas(it,`Observaciones: ${que}${it.novedad?"":""}${obsIt(it)}`));
-          C(h,"N48",`Registro medición de espesores en ${ilic?"zona de Cascota #"+(k+1):lab.toLowerCase()}`);
+          C(h,"N48",`Registro medición de espesores en ${ilic?"zona de Cascota #"+(k+1):TS?lab:lab.toLowerCase()}`);
           const im=imgs.find(x=>x.cap===a)||imgs[k];if(im&&an.reg){P(h,an.reg,await fotoRep({...im,noStamp:im.noStamp!==false},"campo",an.reg,true),"jpeg");paq(h,`Registro ${a}`,im,an.reg)}
           C(h,"AT64","si");quitar(h,an.esq);await barrido(h,"SCANA")}}}
     if(it.act==="Zona sana"&&zsT(it).includes("SCANC")){const base="3.SC-ZS CAM2";if(hoja[base]){const areas=zsAreasIt(it);
@@ -3883,7 +3920,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const indepExt=n=>/CASCOTA|\bCAS(C|CO)?\b/i.test(n);
   const ordenTipo=n=>{const m=n.match(/ C(\d)$/);const v=ordenTipo0(m?n.slice(0,-m[0].length):n);return!m||v===0||v>=999?v:200+(+m[1])+v/1000};
   const ordenTipo0=n=>{const u=n.toUpperCase();if(u==="MATRIZ1")return 0;if(indepExt(n)){const m=n.match(/^\s*(\d+)(?:[.,](\d+))?/);return 1+(m?(+m[1]+(m[2]?+m[2]/10:0))/100:0.5)}if(/ANEX/.test(u))return 999;const h12=/12\s*H|-12\b|1-12|12H/.test(u)?100:0;const f=/^\d+F\.| F\d+$/.test(n)?0.5:0;
-    if(/SC-ZS|SCAN\s*C/.test(u))return 10+f;if(/SCAN\s*A|ESPESOR/.test(u))return 12+f;if(/MT-ZS|METAL\s*BASE|MT-TN/.test(u))return 20+f;if(/BIS/.test(u))return 30+f;
+    if(/SCAN\s*A TOR/.test(u))return h12+55+f;if(/SC-ZS|SCAN\s*C/.test(u))return 10+f;if(/SCAN\s*A|ESPESOR/.test(u))return 12+f;if(/MT-ZS|METAL\s*BASE|MT-TN/.test(u))return 20+f;if(/BIS/.test(u))return 30+f;
     if(/PAUT/.test(u))return h12+(/CIRC|\bC-|SOLD C|CIRC/.test(u)?60:70)+f;if(/\bPT|PT-|PT\./.test(u))return h12+40+f;if(/\bMT|MT-|MT\./.test(u))return h12+50+f;return 500};
   // ---- reportes de compañeros: un solo origen de datos (Matriz1), la misma nomenclatura de soldaduras y el mismo esquema ----
   const filaCeldas=(x,rn)=>{const m=x.match(new RegExp(`<row r="${rn}"[^>]*>([\\s\\S]*?)</row>`));if(!m)return[];return[...m[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(q=>({col:q[1],ref:q[1]+rn,txt:dxe(String(q[3]||"").replace(/<f>[\s\S]*?<\/f>/,"").replace(/<[^>]+>/g,"")).trim(),f:/<f>/.test(q[3]||"")}))};
