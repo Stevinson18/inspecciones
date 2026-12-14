@@ -1202,14 +1202,16 @@ function drawRepair(rep,meta,P,compact){
     resumen=(sinComp?"Sin soldaduras de compromiso":"Soldaduras de compromiso C1–C2")+(nc?` · ${nc} ${nc>1?"sobrecamisas superpuestas":"sobrecamisa encima"}`:"");
   } else if(tipo==="TOR"){
     // TOR: weldolet soldado sobre la línea y el niple encima; en rojo la soldadura que se inspecciona
-    const n=nInt(rep.nTor,2,1,4),j1=/niple/i.test(rep.fase||""),span=x1-x0,top=py,hw=compact?18:30,nh=compact?20:42,wb=compact?34:50,wt=compact?20:28,nw=compact?13:18;
-    for(let k=0;k<n;k++){const cx=x0+span*(k+1)/(n+1);
+    const n=nInt(rep.nTor,2,1,4),j1=/niple/i.test(rep.fase||""),span=x1-x0,top=py,hw=compact?22:40,nh=compact?26:56,wb=compact?44:80,wt=compact?26:44,nw=compact?16:26;
+    // como el esquema del inspector: las dos juntas en rojo, J1 (tubo – weldolet) en la base y J2 (weldolet – niple) en la unión con el niple; TOR 2 → J1A / J2A
+    for(let k=0;k<n;k++){const cx=x0+span*(k+1)/(n+1),sf=TSUF(k+1);
       S.push(`<path d="M${f1(cx-wb/2)},${f1(top)} L${f1(cx-wt/2)},${f1(top-hw)} L${f1(cx+wt/2)},${f1(top-hw)} L${f1(cx+wb/2)},${f1(top)} Z" style="fill:url(#gS);stroke:#3f464a;stroke-width:1.4"/>`);
-      R(cx-nw/2,top-hw-nh,nw,nh,{f:P.shellHi,s:P.shellEdge,sw:1.2});
-      if(j1)L(cx-wt/2-3,top-hw,cx+wt/2+3,top-hw,{s:P.l1,sw:5});else L(cx-wb/2-4,top,cx+wb/2+4,top,{s:P.l1,sw:5});
-      T(cx,top-hw-nh-8,`TOR #${k+1}${n===2?(k?" · salida":" · entrada"):""}`,{s:13,w:700});T(cx,cy+ph/2+20,j1?`J2${TSUF(k+1)}`:`J1${TSUF(k+1)}`,{s:12,w:700,c:P.bad});
+      R(cx-nw/2,top-hw-nh,nw,nh,{f:"#8a9297",s:"#3f464a",sw:1.4});
+      L(cx-wb/2-6,top,cx+wb/2+6,top,{s:P.bad,sw:j1?4:6});L(cx-wt/2-1,top-hw,cx+wt/2+1,top-hw,{s:P.bad,sw:j1?6:4});
+      T(cx,top-hw*0.32,`J1${sf}`,{s:compact?10:13,w:700});T(cx,top-hw-(compact?6:9),`J2${sf}`,{s:compact?9:12,w:700});
+      if(!compact)T(cx,cy+ph/2+20,`TOR #${k+1}${n===2?(k?" · salida":" · entrada"):""}`,{s:12,w:700,c:P.muted});
       if(k===0)RA=cx-wb/2;RB=cx+wb/2}
-    if(!compact)T(W/2,cy+ph/2+42,(j1?"J2: soldadura weldolet – niple (antes de instalar)":"J1: soldadura tubo – weldolet")+(rep.hora?` · posición ${rep.hora}`:""),{s:12,c:P.muted});
+    if(!compact)T(W/2,cy+ph/2+42,(j1?"Inspeccionada: J2 weldolet – niple (antes de instalar)":"Inspeccionada: J1 tubo – weldolet")+(rep.hora?` · posición ${rep.hora}`:""),{s:12,c:P.muted});
     titulo="TOR (weldolet + niple)";resumen=`${n} TOR · ${j1?"J2 weldolet – niple":"J1 tubo – weldolet"}`;
   } else if(tipo==="Otra"){
     R(W/2-80,cy-34,160,68,{f:P.sleeve,s:P.edge,sw:1.5,d:"6 4",rx:4});T(W/2,cy+5,"Reparación",{s:13,w:700});
@@ -2175,7 +2177,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v153";
+const LOCAL=!!window.__LOCAL;const APPV="v154";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
