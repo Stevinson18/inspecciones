@@ -2098,6 +2098,7 @@ function soldHtml(it){
     return`<div class="sfila"><span class="sid">${esc(j.id)}</span>${soldSel(p[0]||"",`data-sj="${esc(j.id)}" data-sp="0" aria-label="Soldador ${esc(j.id)}"`)}${j.tipo==="circ"?soldSel(p[1]||"",`data-sj="${esc(j.id)}" data-sp="1" aria-label="Segundo soldador ${esc(j.id)}"`):""}</div>`};
   const an=/anillos/.test(it.reparacion?.tipo||"");const ro=readOnly?" disabled":"";
   const anTxt=`<span class="label">Juntas inspeccionadas en esta actividad</span><p class="note">Desmarca las que no se hicieron en esta actividad (las hizo otro inspector otro día o no se pudieron inspeccionar). Para la otra parte, agrega otra actividad del mismo momento con su fecha e inspector.</p>
+    ${it.reparacion?.tipo==="TOR"?`<div class="row-btns" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:6px">${["J1 tubo – weldolet","J2 weldolet – niple"].map(f=>`<button class="btn small${faseTor(it.reparacion.fase)===f?" primary":""}" type="button" data-torfase="${f}"${ro}>${f}</button>`).join("")}</div>`:""}
     <div class="picks">${js.map(j=>`<label class="pick"><input type="checkbox" data-jon="${esc(j.id)}"${no.has(j.id)?"":" checked"}${ro}><span>${esc(j.id)}</span></label>`).join("")}</div>
     ${readOnly?"":`<div class="row-btns" style="justify-content:flex-start;flex-wrap:wrap">${an?`<button class="btn small" type="button" data-jset="anillos">Solo anillos (+C anillo-tubo)</button><button class="btn small" type="button" data-jset="sobre">Solo sobrecamisa</button>`:""}<button class="btn small" type="button" data-jset="todas">Todas</button></div>`}
     ${(()=>{const ts=(it.tecnicas||[]).filter(t=>["PT","MT","PAUT"].includes(t));const inc=js.filter(j=>!no.has(j.id));if(ts.length<2||!inc.length)return"";
@@ -2179,7 +2180,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v155";
+const LOCAL=!!window.__LOCAL;const APPV="v156";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -3146,6 +3147,10 @@ $("form").addEventListener("focusin",e=>{const t=e.target;if(t.dataset?.fcap!=nu
 $("form").addEventListener("input",e=>{if(e.target.dataset.medida){const it=own(+e.target.dataset.mi);if(it){it[e.target.dataset.medida]=e.target.value.trim();scheduleDraft()}return}if(e.target.dataset.fcap!=null){const i=foOf(e.target);setFoto(i,e.target.dataset.fcap,+e.target.dataset.j,e.target.dataset.bycap?{desc:e.target.value}:{cap:e.target.value})}});
 $("itemsBox").addEventListener("click",e=>{const bt=e.target.closest("[data-jsett]");if(bt&&!readOnly){const card=bt.closest(".itcard");const i=+card.dataset.i,it=formItems[i];if(!it)return;const[t,m]=bt.dataset.jsett.split("|");
     const js=juntasDe(it.reparacion,tipoAIt(it),{juntasTT:it.juntasTT});it.juntasNoT={...(it.juntasNoT||{}),[t]:m==="todas"?[]:js.filter(esAnillo).map(j=>j.id)};refreshSold(i);refreshFotos(i);refreshPl(i);refreshH0?.(i);scheduleDraft();return}
+  const tf=e.target.closest("[data-torfase]");if(tf&&!readOnly){const i=+tf.closest(".itcard").dataset.i,it=formItems[i];if(!it?.reparacion)return;
+    // TOR: cambiar las juntas de esta actividad (J1 tubo – weldolet ⇄ J2 weldolet – niple) desde la misma tarjeta
+    it.reparacion={...it.reparacion,fase:tf.dataset.torfase};it.juntasNo=[];it.juntasNoT={};if(i===active)loadRep(it.reparacion);
+    const c=$("itemsBox")?.querySelector(`.itcard[data-i="${i}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(it,i);refreshH0(i);refreshSold(i);refreshFotos(i);refreshPl(i);scheduleDraft();return}
   const b=e.target.closest("[data-jset]");if(!b||readOnly)return;const card=b.closest(".itcard");const i=+card.dataset.i,it=formItems[i];if(!it)return;
   const js=juntasDe(it.reparacion,tipoAIt(it),{juntasTT:it.juntasTT}),m=b.dataset.jset;it.juntasNo=m==="todas"?[]:js.filter(j=>m==="anillos"?!esAnillo(j):esAnillo(j)).map(j=>j.id);delete it.sinAnillos;
   refreshSold(i);refreshFotos(i);refreshPl(i);scheduleDraft()});
