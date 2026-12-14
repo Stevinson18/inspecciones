@@ -1333,7 +1333,10 @@ function itStateHtml(r,it){
 function rowHtml(r){
   const worst=peorEstado(r);
   const finish=!readOnly&&r.estadoPunto!=="Terminado"&&r.items.some(it=>!it.entregaFecha)?`<button class="btn small" type="button" data-finish="${esc(r.id)}">Terminar</button>`:"";
-  const acts=r.items.map((it,i)=>{const st=estadoIt(r,it);
+  // la lista muestra las actividades en el mismo orden del reporte (automático, o el que el inspector puso a mano); i = posición guardada
+  const ordL=ordenHoras(r.items,r.fecha,r.ordenManual);
+  const acts=ordL.map((it,k)=>{const i=r.items.indexOf(it);const st=estadoIt(r,it);
+    const mover=readOnly||ordL.length<2?"":`<button class="btn small ghost" type="button" data-lmv="${esc(r.id)}|${k}|-1" title="Subir" aria-label="Subir actividad"${k?"":" disabled"}>↑</button><button class="btn small ghost" type="button" data-lmv="${esc(r.id)}|${k}|1" title="Bajar" aria-label="Bajar actividad"${k<ordL.length-1?"":" disabled"}>↓</button>`;
     const deliver=!readOnly&&!it.entregaFecha?`<button class="btn small" type="button" data-deliver="${esc(r.id)}" data-i="${i}">Entregar</button>`:"";
     const obs=it.observaciones?`<div class="obs ${it.novedad&&st!=="entregado"?"bad":""}">${it.novedad?"⚠ ":""}${esc(it.observaciones)}</div>`:"";
     const rp=repOf(r,it);
@@ -1344,7 +1347,7 @@ function rowHtml(r){
       <div class="cell">${esc(it.inspectores||"—")}${fotoSub(it,r.tipoReparacion==="Camisa Tipo A")}${it.inspFecha&&it.inspFecha!==r.fecha?`<span class="sub2">Inspección: ${dmy(it.inspFecha)}</span>`:""}${h0Sub(it)}</div>
       <div class="cell">${repCell}</div>
       <div class="cell state">${itStateHtml(r,it)}</div>
-      <div class="rowacts">${deliver}</div>${obs}</div>`}).join("");
+      <div class="rowacts">${mover}${deliver}</div>${obs}</div>`}).join("");
   return `<div class="row ${worst==="vencido"?"late":""}">
     <div class="cell"><span class="k label">Consecutivo</span><span class="mono consec">${esc(r.consecutivo||"—")}</span>${otrosCons(r.consecutivo,r.pk,r.id).length?`<span class="sub2" style="color:var(--bad);font-weight:700">⚠ Repetido en ${esc(otrosCons(r.consecutivo,r.pk,r.id).map(x=>"PK "+(x.pk||"—")).join(", "))}</span>`:""}</div>
     <div class="cell"><span class="k label">PK</span><span class="mono">${esc(r.pk||"—")}</span></div>
@@ -2182,7 +2185,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v157";
+const LOCAL=!!window.__LOCAL;const APPV="v158";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -3341,6 +3344,10 @@ async function onAction(e){
   if(t.dataset.arch){if(!db||readOnly)return;const r=rows.find(x=>x.id===t.dataset.arch);if(!r)return;
     if(!r.archivado&&r.items.some(it=>!it.entregaFecha)&&!t.dataset.ok){t.dataset.ok="1";t.textContent="Tiene informes sin entregar · ¿archivar? Toca otra vez";return}
     t.disabled=true;try{await db.collection("trabajos").doc(r.id).update({archivado:!r.archivado,modificado:Date.now()});toast(r.archivado?`Punto ${r.pk||""} vuelve a la lista`:`Punto ${r.pk||""} archivado · lo encuentras en el filtro “📦 Archivados”`)}catch(e){t.disabled=false;toast("No se pudo archivar: "+(e.message||e))}return}
+  if(t.dataset.lmv){if(!db||readOnly)return;const[id_,k_,d_]=t.dataset.lmv.split("|"),r=rows.find(x=>x.id===id_);if(!r)return;
+    {const d=readDraft();if(!$("scrim").hidden&&editing?.id===r.id||d&&d.id===r.id){toast("Este punto está abierto o tiene cambios sin guardar: muévalas dentro del punto (↑ ↓ en cada actividad) y guarde.");return}}
+    const o=ordenHoras(r.items,r.fecha,r.ordenManual).slice(),k=+k_,j=k+ +d_;if(j<0||j>=o.length)return;[o[k],o[j]]=[o[j],o[k]];
+    t.disabled=true;try{await db.collection("trabajos").doc(r.id).update({items:o,ordenManual:true,modificado:Date.now()});toast("Orden cambiado · para volver al automático, abra el punto y toque «Volver al orden automático»")}catch(e){t.disabled=false;toast("No se pudo guardar el orden")}return}
   const id=t.dataset.deliver||t.dataset.finish; if(!id||!db)return;
   const r=rows.find(x=>x.id===id);if(!r)return;
   t.disabled=true;
