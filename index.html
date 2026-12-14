@@ -1610,10 +1610,12 @@ function repHoras(it,items){if(!it||!HORAS_LIG.includes(it.act)||it.repPropio||i
   return h0&&(!it.reparacion?.tipo||it.reparacion.tipo===h0.reparacion.tipo)?h0.reparacion:it.reparacion}
 // observaciones de la actividad; en zona sana también el "Detalle" del esquema (ahí suelen escribirla)
 const obsIt=it=>{const a=[it?.observaciones,it?.act==="Zona sana"?it?.reparacion?.nota:""].map(x=>String(x||"").trim()).filter(Boolean);return a.length?" "+[...new Set(a)].join(" "):""};
-// orden cronológico de las inspecciones de soldadura: (TOR antes de instalar) → 0 h → 12 h, aunque se hayan registrado en otro orden
+// orden de las actividades (al abrir, al guardar y en el reporte): por camisa; zonas sanas y metal base → biseles → soldaduras antes de instalar → 0 h → 6/9 h → 12 h;
+// dentro de un mismo momento, por día de inspección. Si el inspector las ordenó a mano (↑ ↓), se respeta su orden.
+const rangoAct=x=>{const a=x.act||"";if(a==="Zona sana"||/metal base/i.test(a)||esTN(a))return 0;if(a==="Biseles")return 1;if(SOLD_ACTS[a])return 2;if(a==="0H")return 3;if(a==="6H")return 4;if(a==="9H")return 5;if(a==="12H")return 6;return 1.5};
 const rangoHora=x=>x.act==="0H"?1:x.act==="12H"?2:SOLD_ACTS[x.act]&&x.reparacion?.tipo==="TOR"?0:-1;
-function ordenHoras(items){const pos=items.map((x,i)=>rangoHora(x)>=0?i:-1).filter(i=>i>=0);if(pos.length<2)return items;
-  const ord=pos.map(i=>items[i]).map((x,k)=>({x,k})).sort((a,b)=>rangoHora(a.x)-rangoHora(b.x)||a.k-b.k).map(o=>o.x);const out=items.slice();pos.forEach((i,k)=>out[i]=ord[k]);return out}
+function ordenHoras(items,fecha,manual){if(manual||!items||items.length<2)return items||[];
+  return items.map((x,k)=>({x,k,c:+x.cam||1,r:rangoAct(x),f:x.inspFecha||fecha||""})).sort((a,b)=>a.c-b.c||a.r-b.r||(a.f&&b.f&&a.f!==b.f?(a.f<b.f?-1:1):0)||a.k-b.k).map(o=>o.x)}
 const ligarHoras=items=>items.map(x=>{const rp=repHoras(x,items);if(rp===x.reparacion)return x;const h0=items.find(y=>y.act==="0H"&&y.reparacion===rp);return{...x,reparacion:rp,soldadores:{...(h0?.soldadores||{}),...Object.fromEntries(Object.entries(x.soldadores||{}).filter(([,v])=>String(v||"").trim()))}}})
   // las indicaciones reportadas a 0 h siguen en la soldadura: si la inspección de 12 h (o 6/9 h) no trae indicaciones, salen las de 0 h
   .map((x,_,arr)=>{if(!HORAS_LIG.includes(x.act)||(x.ind||[]).length)return x;const con=y=>y.act==="0H"&&(y.ind||[]).length&&(y.cam||1)===(x.cam||1)&&(x.reparacion?.tipo!=="TOR"||y.reparacion?.tipo==="TOR"&&faseTor(y.reparacion.fase)===faseTor(x.reparacion.fase));const h0=arr.find(y=>con(y)&&y.reparacion?.tipo===x.reparacion?.tipo)||arr.find(con);if(!h0)return x;
@@ -2180,7 +2182,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v156";
+const LOCAL=!!window.__LOCAL;const APPV="v157";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2711,7 +2713,7 @@ function refreshCam(){const b=$("camBox");if(!b)return;b.innerHTML=camBoxHtml();
   document.querySelectorAll("#itemsBox .camsel").forEach(l=>{l.hidden=camN()<2;const sl=l.querySelector("select");sl.innerHTML=camOpts(sl.value)})}
 function itemHtml(it,i){it=it||{};
   return `<div class="itcard${i===active?" active":""}" data-i="${i}" data-fo="${i}">
-  <div class="ithead"><select class="field" data-f="act" aria-label="Actividad">${actOpts(it.act||"Zona sana")}</select>${readOnly?"":`<button class="btn small ghost" type="button" data-rm="${i}">Quitar</button>`}</div>
+  <div class="ithead"><select class="field" data-f="act" aria-label="Actividad">${actOpts(it.act||"Zona sana")}</select>${readOnly?"":`<button class="btn small ghost" type="button" data-mv="${i}|-1" title="Subir" aria-label="Subir actividad"${i?"":" disabled"}>↑</button><button class="btn small ghost" type="button" data-mv="${i}|1" title="Bajar" aria-label="Bajar actividad"${i<formItems.length-1?"":" disabled"}>↓</button><button class="btn small ghost" type="button" data-rm="${i}">Quitar</button>`}</div>
   <div class="grid2">
     <div class="f" style="grid-column:1/-1"><span class="label">Inspector(es)</span><input type="hidden" data-f="inspectores" value="${esc(it.inspectores||"")}"><div class="inspbox">${inspBoxHtml(it.inspectores)}</div><div class="firbox">${firBoxHtml(it.inspectores)}</div></div>
     <label class="f lugbis"${it.act==="Biseles"||it.act==="MT metal base camisa"?"":" hidden"}><span class="label">Lugar de inspección</span><select class="field" data-f="lugarInsp">${["Campo","Patio"].map(o=>`<option${(it.lugarInsp||"Patio")===o?" selected":""}>${o}</option>`).join("")}</select></label>
@@ -2760,7 +2762,7 @@ function loadRep(rep){
 }
 function renderItems(){
   $("repHold").appendChild($("repBox"));
-  $("itemsBox").innerHTML=formItems.map(itemHtml).join("");
+  $("itemsBox").innerHTML=(puntoF.ordenManual&&!readOnly?`<div class="calc" style="margin-bottom:8px"><b>Orden puesto a mano</b><span class="note">La app no reorganiza las actividades de este punto.</span><div class="row-btns" style="justify-content:flex-start"><button class="btn small" type="button" data-ordauto="1">Volver al orden automático</button></div></div>`:"")+formItems.map(itemHtml).join("");
   const card=$("itemsBox").querySelector(`.itcard[data-i="${active}"]`);
   if(card)card.querySelector(".repslot").appendChild($("repBox"));
   $("itemsBox").querySelectorAll(".itcard input,.itcard textarea,.itcard [data-f=act],.zsbox select").forEach(el=>el.disabled=readOnly);
@@ -2871,10 +2873,10 @@ function openForm(r,addAct,actIdx){
   $("iNom").value=NOMINALES.includes(r?.nominal)?r.nominal:"";
   $("iMatTub").value=MATERIALES.includes(r?.materialTub)?r.materialTub:"";
   $("iCoord").value=r?.coord||"";$("iCoordPatio").value=r?.coordPatio||"";
-  puntoF={act:"__punto",fotos:JSON.parse(JSON.stringify(r?.fotosPunto||{})),anexoMin:r?.anexoMin||"",repsExt:JSON.parse(JSON.stringify(r?.repsExt||[])),camisas:JSON.parse(JSON.stringify(r?.camisas||[]))};$("iNCam").value=String(Math.min(6,(r?.camisas?.length||0)+1));extSel=null;setTimeout(refreshExt,0);fotosQuitadas.clear();
+  puntoF={act:"__punto",ordenManual:!!r?.ordenManual,fotos:JSON.parse(JSON.stringify(r?.fotosPunto||{})),anexoMin:r?.anexoMin||"",repsExt:JSON.parse(JSON.stringify(r?.repsExt||[])),camisas:JSON.parse(JSON.stringify(r?.camisas||[]))};$("iNCam").value=String(Math.min(6,(r?.camisas?.length||0)+1));extSel=null;setTimeout(refreshExt,0);fotosQuitadas.clear();
   $("iPunto").value=r?.estadoPunto||(r?"":"En ejecución");
   $("iTerm").value=r?.terminadoEn||"";
-  formItems=r?ordenHoras(r.items.map(({consecutivo,...it})=>it.reparacion?.tipo==="TOR"?{...it,reparacion:{...it.reparacion,fase:faseTor(it.reparacion.fase)}}:{...it})):[{act:"Zona sana",inspectores:store.get("ultimoInsp")||"",reparacion:defaultRep("Zona sana")}];
+  formItems=r?ordenHoras(r.items.map(({consecutivo,...it})=>it.reparacion?.tipo==="TOR"?{...it,reparacion:{...it.reparacion,fase:faseTor(it.reparacion.fase)}}:{...it}),r.fecha,r.ordenManual):[{act:"Zona sana",inspectores:store.get("ultimoInsp")||"",reparacion:defaultRep("Zona sana")}];
   active=Math.min(Math.max(0,actIdx||0),formItems.length-1);
   $("form").querySelectorAll("input,select,textarea").forEach(el=>el.disabled=readOnly);
   renderItems();refreshCam();refreshFotos("P");loadRep(formItems[active]?.reparacion);
@@ -2894,7 +2896,7 @@ function closeForm(){$("scrim").hidden=true;editing=null;dirty=false;clearTimeou
 const DRAFT_KEY="borradorPunto";
 let dirty=false, draftT=null;
 const FIELDS=["iCons","iFecha","iPk","iSistema","iLinea","iLineaOtra","iDiam","iLugar","iCiudad","iBase","iNivel1","iEntrega","iTipoRep","iEsp","iMat","iNom","iMatTub","iCoord","iCoordPatio","iPunto","iTerm"];
-function captureForm(){return{id:editing?.id||null,active,f:Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),items:readItems(),pf:puntoF.fotos||{},px:puntoF.repsExt||[],pm:puntoF.anexoMin||"",pc:puntoF.camisas||[],t:Date.now()}}
+function captureForm(){return{id:editing?.id||null,active,f:Object.fromEntries(FIELDS.map(k=>[k,$(k).value])),items:readItems(),pf:puntoF.fotos||{},po:!!puntoF.ordenManual,px:puntoF.repsExt||[],pm:puntoF.anexoMin||"",pc:puntoF.camisas||[],t:Date.now()}}
 function saveDraft(){if($("scrim").hidden||readOnly||!dirty)return;try{store.set(DRAFT_KEY,JSON.stringify(captureForm()))}catch(e){}}
 function scheduleDraft(){dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,500)}
 function readDraft(){try{const d=JSON.parse(store.get(DRAFT_KEY)||"null");return d&&Array.isArray(d.items)?d:null}catch(e){return null}}
@@ -2905,7 +2907,7 @@ function applyDraft(d){
   $("wLineaOtra").hidden=$("iLinea").value!=="__otra";
   setCiudad($("iCiudad").value);
   lastG=$("iTipoRep").value;
-  if(d.pf){puntoF={act:"__punto",fotos:d.pf,repsExt:d.px||r?.repsExt||[],anexoMin:d.pm??r?.anexoMin??"",camisas:d.pc||r?.camisas||[]};$("iNCam").value=String(Math.min(6,puntoF.camisas.length+1));setTimeout(refreshCam,0)}refreshExt();
+  if(d.pf){puntoF={act:"__punto",ordenManual:d.po??!!r?.ordenManual,fotos:d.pf,repsExt:d.px||r?.repsExt||[],anexoMin:d.pm??r?.anexoMin??"",camisas:d.pc||r?.camisas||[]};$("iNCam").value=String(Math.min(6,puntoF.camisas.length+1));setTimeout(refreshCam,0)}refreshExt();
   formItems=d.items.map(x=>({...x}));if(!formItems.length)formItems=[{act:"Zona sana",reparacion:null}];
   active=Math.min(Math.max(0,d.active||0),formItems.length-1);
   renderItems();refreshFotos("P");loadRep(formItems[active]?.reparacion);updateTermHint();
@@ -3159,6 +3161,9 @@ $("itemsBox").addEventListener("click",e=>{
   if(rb){e.preventDefault();setActive(+rb.dataset.rep);return}
   const ri=e.target.closest("[data-rminsp]");
   if(ri&&!readOnly){const c=ri.closest(".itcard");setInsp(c,inspList(c.querySelector('[data-f="inspectores"]').value).filter(n=>n!==ri.dataset.rminsp));return}
+  const mv=e.target.closest("[data-mv]");if(mv&&!readOnly){syncCards();commitRep();const[i,d]=mv.dataset.mv.split("|").map(Number),j=i+d;if(j<0||j>=formItems.length)return;
+    [formItems[i],formItems[j]]=[formItems[j],formItems[i]];active=active===i?j:active===j?i:active;puntoF.ordenManual=true;loadRep(formItems[active]?.reparacion);renderItems();scheduleDraft();return}
+  if(e.target.closest("[data-ordauto]")&&!readOnly){syncCards();commitRep();const a=formItems[active];puntoF.ordenManual=false;formItems=ordenHoras(formItems,$("iFecha").value,false);active=Math.max(0,formItems.indexOf(a));loadRep(formItems[active]?.reparacion);renderItems();scheduleDraft();return}
   const b=e.target.closest("[data-rm]");if(!b)return;
   syncCards();commitRep();const i=+b.dataset.rm;formItems.splice(i,1);
   if(active>i||active>=formItems.length)active=Math.max(0,active-1);
@@ -3241,7 +3246,7 @@ $("iTipoRep").addEventListener("change",()=>{
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
   if(readOnly||!db)return;
-  const items=ordenHoras(readItems());
+  const items=ordenHoras(readItems(),$("iFecha").value,puntoF.ordenManual);
   const data={
     consecutivo:$("iCons").value.trim().toUpperCase(),
     tipoReparacion:$("iTipoRep").value,
@@ -3251,7 +3256,7 @@ $("form").addEventListener("submit",async e=>{
     materialTub:$("iMatTub").value,
     coord:$("iCoord").value.trim(),
     coordPatio:$("iCoordPatio").value.trim(),
-    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",repsExt:puntoF.repsExt||[],camisas:(puntoF.camisas||[]).slice(0,camN()-1).map(c=>({dr:c.dr||"",tipoReparacion:c.tipoReparacion||"",espesor:c.espesor||"",material:c.material||"",coord:c.coord||""})),
+    fotosPunto:puntoF.fotos||{},anexoMin:puntoF.anexoMin||"",ordenManual:!!puntoF.ordenManual,repsExt:puntoF.repsExt||[],camisas:(puntoF.camisas||[]).slice(0,camN()-1).map(c=>({dr:c.dr||"",tipoReparacion:c.tipoReparacion||"",espesor:c.espesor||"",material:c.material||"",coord:c.coord||""})),
     fecha:$("iFecha").value,
     pk:$("iPk").value.trim(),
     dr:$("iDr").value.trim(),
@@ -3675,7 +3680,7 @@ async function generarReporte(r,modo){
       const sel=x.hojas.filter(h=>!h.oculta&&!/^matriz/i.test(h.nombre)&&!/ANEX|PORTADA/i.test(h.nombre));
       const pq=await paqueteExt(x,sel,`Camisa ${k}`);pq.hojas.forEach(h=>{const sf=` C${k}`;h.nombre=h.nombre.replace(/ C\d$/,"").slice(0,31-sf.length)+sf;h.cam=k});pqsCam.push(pq)}
     r={...r,items:(r.items||[]).filter(x=>camDe(x)===1)}}
-  r={...r,items:ligarHoras(ordenHoras(r.items||[]))};
+  r={...r,items:ligarHoras(ordenHoras(r.items||[],r.fecha,r.ordenManual))};
   REP_PT=r;
   const plantilla=await window.__plantilla?.();if(!plantilla)throw new Error("No hay plantilla en este equipo. Abra la app con internet y la clave de sincronización puesta para descargarla.");
   const ents=zipLeer(await plantilla.arrayBuffer());const E=Object.fromEntries(ents.map(e=>[e.name,e]));
@@ -4374,7 +4379,7 @@ async function generarInforme(r){
   if(nCamW>1){for(let k=2;k<=nCamW;k++){const c=r.camisas[k-2]||{},its=(r.items||[]).filter(x=>camDeW(x)===k);if(!its.length)continue;
       const o=await generarInforme({...r,_sub:true,_camN:k,camisas:[],repsExt:[],dr:c.dr||"",tipoReparacion:c.tipoReparacion||r.tipoReparacion,espesor:c.espesor||r.espesor,material:c.material||r.material,coord:c.coord||r.coord,items:its});if(o)subsW.push({k,...o})}
     r={...r,_camN:1,items:(r.items||[]).filter(x=>camDeW(x)===1)}}
-  r={...r,items:ligarHoras(ordenHoras(r.items||[]))};REP_PT=r;
+  r={...r,items:ligarHoras(ordenHoras(r.items||[],r.fecha,r.ordenManual))};REP_PT=r;
   const plantilla=await window.__plantillaWord?.();if(!plantilla)throw new Error("No hay plantilla del informe en este equipo. Abra la app con internet y toque 🔄 Sincronizar para descargarla.");
   const ents=zipLeer(await plantilla.arrayBuffer());const E=Object.fromEntries(ents.map(e=>[e.name,e]));
   const txt=async n=>new TextDecoder().decode(await inflar(E[n]));
