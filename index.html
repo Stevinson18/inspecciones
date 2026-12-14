@@ -557,6 +557,7 @@ const ESPESORES=["0,250","0,277","0,312","0,322","0,330","0,340","0,344","0,365"
 const MATERIALES=["Grado A","Grado B","X46","X52","X56","X60","X65","X65Q","X70"];
 // instalación de facilidades (TOR: weldolet + niple): el weldolet es forjado (MSS SP-97) y se pide por schedule y material ASTM
 // juntas de cada TOR: TOR 1 → J1 (tubo – weldolet) y J2 (weldolet – niple); TOR 2 (después de la válvula) → J1A y J2A; TOR 3 → J1B…
+const faseTor=f=>/niple/i.test(f||"")?"J2 weldolet – niple":"J1 tubo – weldolet";
 const TSUF=k=>["","A","B","C"][k-1]||"";
 const FAC=t=>t==="Instalación facilidades"||t==="TOR";
 const ESP_FAC=["STD","XS","SCH 40","SCH 80","SCH 160","XXS"];
@@ -587,7 +588,7 @@ const REPS={
   "Camisa doble anillo sobre existente":{params:[["exTipo","Tipo de camisa existente","Camisa sobre anillos",0,0,"sel",["Camisa sobre anillos","Camisa seccionada","Camisa directa","Camisa armadillo","Camisa puenteada","Otra"]],["exLado","¿A qué lado queda la camisa existente? (el flujo va a la derecha)","Aguas arriba (izquierda)",0,0,"sel",["Aguas arriba (izquierda)","Aguas abajo (derecha)"]]]},
   "Camisa puenteada":{params:[["cascota","¿Hay cascota en el espacio?",true,0,0,"yesno"],["ex1Tipo","Tipo de camisa existente 1 (izquierda)","Directa",0,0,"sel",["Directa","Sobre anillos","Armadillo","Tipo A"]],["ex2Tipo","Tipo de camisa existente 2 (derecha)","Directa",0,0,"sel",["Directa","Sobre anillos","Armadillo","Tipo A"]]]},
   "Zona sana":{params:[["zonas","Áreas sanas",2,1,8],["valv","¿A la entrada y salida de una válvula? (AS C1 entrada · AS C2 salida)",false,0,0,"yesno"]],act:"Zona sana"},
-  "TOR":{params:[["nTor","Número de TOR",2,1,4],["fase","Soldadura inspeccionada","Weldolet – línea (TOR soldado)",0,0,"sel",["Niple – weldolet (antes de instalar)","Weldolet – línea (TOR soldado)"]],["lJ1","Longitud soldadura J1 tubo – weldolet (mm)","",0,0,"num"],["lJ2","Longitud soldadura J2 weldolet – niple (mm)","",0,0,"num"],["palpSA","Scan A defectología: palpador (referencia)","",0,0,"txt"],["angSA","Scan A defectología: ángulo del palpador","70°",0,0,"txt"],["frecSA","Scan A defectología: frecuencia (MHz)","4",0,0,"txt"],["procSA","Scan A defectología: procedimiento","",0,0,"txt"],["hora","Posición del TOR (hora técnica)","12:00",0,0,"txt"]]},
+  "TOR":{params:[["nTor","Número de TOR",2,1,4],["fase","Juntas inspeccionadas en esta actividad","J1 tubo – weldolet",0,0,"sel",["J1 tubo – weldolet","J2 weldolet – niple"]],["lJ1","Longitud soldadura J1 tubo – weldolet (mm)","",0,0,"num"],["lJ2","Longitud soldadura J2 weldolet – niple (mm)","",0,0,"num"],["palpSA","Scan A defectología: palpador (referencia)","",0,0,"txt"],["angSA","Scan A defectología: ángulo del palpador","70°",0,0,"txt"],["frecSA","Scan A defectología: frecuencia (MHz)","4",0,0,"txt"],["procSA","Scan A defectología: procedimiento","",0,0,"txt"],["hora","Posición del TOR (hora técnica)","12:00",0,0,"txt"]]},
   "Biseles":{params:[],act:"Biseles"},
   "Tubería nueva":{params:[["ids","Identificación de los tubos (ej: 269, 270)","",0,0,"txt"],["tubos","Tubos inspeccionados",1,1,20],["extremo","Cada extremo (mm, todo el perímetro)","110",0,0,"num"],["centro","Centro (mm)","3000",0,0,"num"],["largoTubo","Largo del tubo (m, opcional)","",0,0,"num"]],act:"Tubería nueva"},
   "Corte y empalme":{params:[["venteos","Venteos",2,0,8],["drenajes","Drenajes",1,0,6],["camisas","¿Zona para camisas sobre venteos?",true,0,0,"yesno"]]},
@@ -747,7 +748,8 @@ function drawRepair(rep,meta,P,compact){
   const py=cy-ph/2, x0=36, x1=W-36;
   const st=(o)=>Object.entries(o).map(([k,v])=>k+":"+v).join(";");
   const S=[];
-  const T=(x,y,txt,o={})=>{if(compact)return;S.push(`<text x="${x}" y="${y}" text-anchor="${o.a||"middle"}" style="${st({fill:o.c||P.fg,"font-family":P.font,"font-size":(o.s||12)+"px","font-weight":o.w||500})}">${esc(txt)}</text>`)};
+  // en el reporte no van las medidas de fuera del dibujo (largos, cotas): así el esquema queda más grande en su recuadro
+  const T=(x,y,txt,o={})=>{if(compact)return;if(REPMODE&&o.c===P.muted&&(o.s||12)<=11&&/\d\s*(mm|m|cm|in|pulg|")(\b|\s|$)|sin longitud|·\s*sobre/.test(String(txt)))return;S.push(`<text x="${x}" y="${y}" text-anchor="${o.a||"middle"}" style="${st({fill:o.c||P.fg,"font-family":P.font,"font-size":(o.s||12)+"px","font-weight":o.w||500})}">${esc(txt)}</text>`)};
   const R=(x,y,w,h,o)=>S.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0,w).toFixed(1)}" height="${h.toFixed(1)}" rx="${o.rx||0}" style="${st({fill:o.f||"none",stroke:o.s||"none","stroke-width":o.sw||1,"stroke-dasharray":o.d||"none"})}"/>`);
   const L=(xa,ya,xb,yb,o)=>S.push(`<line x1="${xa.toFixed(1)}" y1="${ya.toFixed(1)}" x2="${xb.toFixed(1)}" y2="${yb.toFixed(1)}" style="${st({stroke:o.s,"stroke-width":o.sw||1,"stroke-dasharray":o.d||"none"})}"/>`);
   S.push(`<rect x="0" y="0" width="${W}" height="${H}" style="fill:${P.bg}"/>`);
@@ -775,7 +777,7 @@ function drawRepair(rep,meta,P,compact){
     if(pos==="left")T(x-10,cy+5,label,{a:"end",s:14,w:700});
     else if(pos==="right")T(x+w+10,cy+5,label,{a:"start",s:14,w:700});
     else T(x+w/2,cy-h/2-8,label,{s:12,w:700})};
-  const dim=(xa,xb,y,txt)=>{if(compact)return;L(xa,y,xb,y,{s:P.muted});L(xa,y-5,xa,y+5,{s:P.muted});L(xb,y-5,xb,y+5,{s:P.muted});T((xa+xb)/2,y+15,txt,{s:11,c:P.muted})};
+  const dim=(xa,xb,y,txt)=>{if(compact||REPMODE)return;L(xa,y,xb,y,{s:P.muted});L(xa,y-5,xa,y+5,{s:P.muted});L(xb,y-5,xb,y+5,{s:P.muted});T((xa+xb)/2,y+15,txt,{s:11,c:P.muted})};
   const flow=(fx,fy,col)=>{if(compact)return;
     if(REPMODE&&RA!==null&&RA-x0>50){const sp=RA-x0-12,xm=(x0+12+RA)/2,h=Math.min(46,sp*0.38);T(xm,cy-5,sp<120?"Flujo":"Sentido de flujo",{s:12,w:700,c:"#14324a"});L(xm-h,cy+11,xm+h-14,cy+11,{s:"#14324a",sw:2.5});S.push(`<path d="M${xm+h-14},${cy+5} L${xm+h},${cy+11} L${xm+h-14},${cy+17} Z" style="fill:#14324a"/>`);return}
    T(fx-10,fy-7,"Sentido de flujo",{s:12,w:700,c:col});L(fx-62,fy+6,fx+40,fy+6,{s:col,sw:2.5});S.push(`<path d="M${fx+40},${fy} L${fx+54},${fy+6} L${fx+40},${fy+12} Z" style="fill:${col}"/>`)};
@@ -1047,7 +1049,7 @@ function drawRepair(rep,meta,P,compact){
       shell(x,top1+hS-h,w,h,`${pre}CPS`,true);
       shell(x,top2,w,h,`${pre}CPI`,false);
       if(!MB){const cc=bisCircDe(rep)[tag];if(cc)[[top1+hS-h],[top2]].forEach(([yy])=>{if(cc.izq!=null)L(x+3,yy+4,x+3,yy+h-4,{s:"#f08c00",sw:5});if(cc.der!=null)L(x+w-3,yy+4,x+w-3,yy+h-4,{s:"#f08c00",sw:5})})}
-      if(!(REPMODE&&LTv&&secs.length===1)){T(x+w/2,top2+hS+22,s.cap||`Sección ${s.n}`,{s:13,w:700});
+      if(!REPMODE){T(x+w/2,top2+hS+22,s.cap||`Sección ${s.n}`,{s:13,w:700});
       T(x+w/2,top2+hS+38,(s.len?s.len+" "+u:"sin longitud")+(s.sobre&&!s.corto?" · sobre":"")+(s.nota?" · "+s.nota:""),{s:11,c:P.muted})}
       // camisa existente (gris, no inspeccionada) junto a la sobre camisa
       if(rep.tipoCamisa==="anilloex"&&s.tag==="SC"){const ew=compact?30:130,eh=h*0.78,ex=exIzq?x-ew-6:x+w+6;[top1+hS-h+(h-eh)/2,top2+(h-eh)/2].forEach((ey,q)=>{R(ex,ey,ew,eh,{f:"#d5dadd",s:"#9aa3a8",sw:1.2});if(!compact)T(ex+ew/2,ey+eh/2+4,q?(rep.exTipo||"Sobre anillos").toLowerCase():"Camisa existente",{s:10,w:600,c:"#5f6b71"})})}
@@ -1211,7 +1213,7 @@ function drawRepair(rep,meta,P,compact){
       T(cx,top-hw*0.32,`J1${sf}`,{s:compact?10:13,w:700});T(cx,top-hw-(compact?6:9),`J2${sf}`,{s:compact?9:12,w:700});
       if(!compact)T(cx,cy+ph/2+20,`TOR #${k+1}${n===2?(k?" · salida":" · entrada"):""}`,{s:12,w:700,c:P.muted});
       if(k===0)RA=cx-wb/2;RB=cx+wb/2}
-    if(!compact)T(W/2,cy+ph/2+42,(j1?"Inspeccionada: J2 weldolet – niple (antes de instalar)":"Inspeccionada: J1 tubo – weldolet")+(rep.hora?` · posición ${rep.hora}`:""),{s:12,c:P.muted});
+    if(!compact)T(W/2,cy+ph/2+42,(j1?"Inspeccionada: J2 weldolet – niple":"Inspeccionada: J1 tubo – weldolet")+(rep.hora?` · posición ${rep.hora}`:""),{s:12,c:P.muted});
     titulo="TOR (weldolet + niple)";resumen=`${n} TOR · ${j1?"J2 weldolet – niple":"J1 tubo – weldolet"}`;
   } else if(tipo==="Otra"){
     R(W/2-80,cy-34,160,68,{f:P.sleeve,s:P.edge,sw:1.5,d:"6 4",rx:4});T(W/2,cy+5,"Reparación",{s:13,w:700});
@@ -1604,7 +1606,7 @@ function calcInsp(rep,diam,esp,tipoA){
 const conTec=a=>a==="0H"||a==="12H"||!!SOLD_ACTS[a];
 // la inspección de 12 h usa el mismo esquema (y por lo tanto los mismos nombres de soldaduras) que la de 0 h, salvo que se marque "esquema propio"
 const HORAS_LIG=["12H","6H","9H"];
-function repHoras(it,items){if(!it||!HORAS_LIG.includes(it.act)||it.repPropio)return it?.reparacion;const h0=(items||REP_PT?.items||[]).find(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
+function repHoras(it,items){if(!it||!HORAS_LIG.includes(it.act)||it.repPropio||it.reparacion?.tipo==="TOR")return it?.reparacion;const h0=(items||REP_PT?.items||[]).find(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
   return h0&&(!it.reparacion?.tipo||it.reparacion.tipo===h0.reparacion.tipo)?h0.reparacion:it.reparacion}
 // observaciones de la actividad; en zona sana también el "Detalle" del esquema (ahí suelen escribirla)
 const obsIt=it=>{const a=[it?.observaciones,it?.act==="Zona sana"?it?.reparacion?.nota:""].map(x=>String(x||"").trim()).filter(Boolean);return a.length?" "+[...new Set(a)].join(" "):""};
@@ -1614,7 +1616,7 @@ function ordenHoras(items){const pos=items.map((x,i)=>rangoHora(x)>=0?i:-1).filt
   const ord=pos.map(i=>items[i]).map((x,k)=>({x,k})).sort((a,b)=>rangoHora(a.x)-rangoHora(b.x)||a.k-b.k).map(o=>o.x);const out=items.slice();pos.forEach((i,k)=>out[i]=ord[k]);return out}
 const ligarHoras=items=>items.map(x=>{const rp=repHoras(x,items);if(rp===x.reparacion)return x;const h0=items.find(y=>y.act==="0H"&&y.reparacion===rp);return{...x,reparacion:rp,soldadores:{...(h0?.soldadores||{}),...Object.fromEntries(Object.entries(x.soldadores||{}).filter(([,v])=>String(v||"").trim()))}}})
   // las indicaciones reportadas a 0 h siguen en la soldadura: si la inspección de 12 h (o 6/9 h) no trae indicaciones, salen las de 0 h
-  .map((x,_,arr)=>{if(!HORAS_LIG.includes(x.act)||(x.ind||[]).length)return x;const con=y=>y.act==="0H"&&(y.ind||[]).length&&(y.cam||1)===(x.cam||1);const h0=arr.find(y=>con(y)&&y.reparacion?.tipo===x.reparacion?.tipo)||arr.find(con);if(!h0)return x;
+  .map((x,_,arr)=>{if(!HORAS_LIG.includes(x.act)||(x.ind||[]).length)return x;const con=y=>y.act==="0H"&&(y.ind||[]).length&&(y.cam||1)===(x.cam||1)&&(x.reparacion?.tipo!=="TOR"||y.reparacion?.tipo==="TOR"&&faseTor(y.reparacion.fase)===faseTor(x.reparacion.fase));const h0=arr.find(y=>con(y)&&y.reparacion?.tipo===x.reparacion?.tipo)||arr.find(con);if(!h0)return x;
     const ts=x.tecnicas||[];const ind=h0.ind.filter(d=>!ts.length||!d.tec||ts.includes(d.tec)).map(d=>({...d}));return ind.length?{...x,ind,indDe0H:true}:x});
 // técnicas fijas (PT / MT a soldaduras) o permitidas (bajado: PAUT, PT, MT)
 function fixTec(it){const S=SOLD_ACTS[it?.act];if(!S)return;if(S.tec)it.tecnicas=[...S.tec];else{it.tecnicas=(it.tecnicas||[]).filter(t=>["PAUT","PT","MT"].includes(t));
@@ -2159,7 +2161,7 @@ function fotoGrupos(it,tipoA=tipoAIt(it)){
   if(it.act==="Biseles")g.push({k:"PT",t:"Fotos tintas penetrantes (biseles)",caps:FOTO_PT,min:6});
   if(it.act==="MT metal base camisa")g.push({k:"MT",t:"Fotos MT metal base de la camisa",caps:FOTO_MT,min:6});
   else if(esTN(it.act)){const tec=it.tecnicas||[];
-    if(tec.includes("MT"))g.push({k:"MT",t:"Fotos MT fluorescentes",caps:FOTO_MT,min:6});
+    if(tec.includes("MT"))g.push({k:"MT",t:/visib/i.test(equipos.find(e=>e.id===it.equipos?.MT)?.campos?.tipoPart||"")?"Fotos MT visibles":"Fotos MT fluorescentes",caps:FOTO_MT,min:6});
     if(tec.includes("SCANC"))g.push({k:"SCI",t:"Imágenes Scan C",caps:["Extremo 1","Centro","Extremo 2"],min:0,fixed:true,byCap:true,sinEstampe:true});
     g.push({k:"GEN",t:"Otras fotos",caps:[],min:0})}
   else if(conTec(it.act)){const tec=it.tecnicas||[];
@@ -2177,7 +2179,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v154";
+const LOCAL=!!window.__LOCAL;const APPV="v155";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2662,7 +2664,7 @@ function defaultRep0(act,gg){
   const camisa={"Camisa seccionada o armadillo":"Camisa armadillo","Camisa Tipo Sobre Anillos":"Camisa sobre anillos","Camisa Puenteada":"Camisa puenteada","Camisa Tipo B directa":"Camisa directa","Camisa Tipo A":"Camisa directa","C&E":"Corte y empalme","Ilícita":"Ilícita"}[g];
   if(act==="Ilícitas")return{tipo:"Ilícita"};
   if(act==="Zona sana")return FAC(g)?{tipo:"Zona sana",zonas:2,valv:true}:{tipo:g==="C&E"?"Corte y empalme":"Zona sana"};
-  if(FAC(g)&&["Inspección de camisa","0H","12H",...Object.keys(SOLD_ACTS)].includes(act))return{tipo:"TOR",nTor:2,fase:act==="0H"||act==="12H"?"Weldolet – línea (TOR soldado)":"Niple – weldolet (antes de instalar)",hora:"12:00"};
+  if(FAC(g)&&["Inspección de camisa","0H","12H",...Object.keys(SOLD_ACTS)].includes(act))return{tipo:"TOR",nTor:2,fase:act==="0H"||act==="12H"?"J1 tubo – weldolet":"J2 weldolet – niple",hora:"12:00"};
   if(esTN(act))return{tipo:"Tubería nueva",tubos:1,extremo:"110",centro:"3000",largoTubo:""};
   if(act==="MT metal base camisa"){const b=defaultRep("Biseles",g==="Ilícita"?"Camisa Tipo B directa":g);return{...b,mb:true}}
   if(act==="Biseles"&&g==="Ilícita")return{tipo:"Biseles",tipoCamisa:"cascota",nCas:1,unidad:"pulg"};
@@ -2673,7 +2675,7 @@ function defaultRep0(act,gg){
 }
 function repSummaryHtml(it,i){
   const rep=it.reparacion?.tipo?{...it.reparacion,diametro:$("iDiam").value.trim()}:null;
-  const h0=HORAS_LIG.includes(it.act)&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
+  const h0=HORAS_LIG.includes(it.act)&&it.reparacion?.tipo!=="TOR"&&formItems.some(y=>y.act==="0H"&&y.reparacion?.tipo&&(y.cam||1)===(it.cam||1));
   return `${h0?`<label class="check" style="margin:0 0 6px"><input type="checkbox" data-ligh="${i}"${it.repPropio?"":" checked"}${readOnly?" disabled":""}> Mismo esquema y nombres de soldaduras que 0 h</label>`:""}${rep?`<button class="thumb" type="button" data-rep="${i}" aria-label="Ver esquema">${drawRepair({...rep,vista:it.act,...(exOn(it)?{exSold:it.exSold}:{})},metaForm(),PAL_VAR,true)}</button>`:""}<span class="sub2">${rep?esc(repLabel(rep)):"Sin esquema"}</span>${!rep&&conTec(it.act)&&!readOnly?`<p class="note" style="color:var(--bad,#b42318)">${gOf(it)?"Dibuje el esquema":`Falta el tipo de reparación de la camisa ${+it.cam||1} (${camN()>1?"en Camisas de este informe":"arriba, en Tipo de reparación"})`}: sin esquema no salen los soldadores ni las imágenes PAUT.</p>`:""}${readOnly&&!rep?"":`<button class="btn small" type="button" data-rep="${i}">${rep?"Ver esquema":"Agregar esquema"}</button>`}`;
 }
 function inspBoxHtml(v){
@@ -2835,7 +2837,7 @@ function updateDrawing(){
   updateLtCheck(rep);
   if(formItems[active]&&$("repBox").closest(".itcard")){formItems[active].reparacion=rep;
     {const a=formItems[active];const lig=x=>HORAS_LIG.includes(x.act)&&!x.repPropio;const esH=x=>x.act==="0H"||lig(x);
-      if(rep?.tipo&&esH(a)&&(a.act==="0H"||lig(a)))formItems.forEach((x,k)=>{if(x!==a&&esH(x)&&(+x.cam||1)===(+a.cam||1)&&(!x.reparacion?.tipo||x.reparacion.tipo===rep.tipo)){x.reparacion=JSON.parse(JSON.stringify(rep));const c=$("itemsBox")?.querySelector(`.itcard[data-i="${k}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(x,k);clearTimeout(window["__rf"+k]);window["__rf"+k]=setTimeout(()=>{refreshFotos(k);refreshSold(k)},400)}})}if(formItems[active].act==="Ilícitas"&&rep?.tipo==="Ilícita")formItems.forEach(x=>{if(x!==formItems[active]&&(+x.cam||1)===(+formItems[active].cam||1)&&x.reparacion?.tipo==="Ilícita"&&(x.act==="Zona sana"||x.act==="0H"))x.reparacion=JSON.parse(JSON.stringify(rep))});refreshZs(active);refreshH0(active);clearTimeout(window.__rfT);window.__rfT=setTimeout(()=>{refreshFotos(active);refreshSold(active)},400)}
+      if(rep?.tipo&&rep.tipo!=="TOR"&&esH(a)&&(a.act==="0H"||lig(a)))formItems.forEach((x,k)=>{if(x!==a&&esH(x)&&(+x.cam||1)===(+a.cam||1)&&(!x.reparacion?.tipo||x.reparacion.tipo===rep.tipo)){x.reparacion=JSON.parse(JSON.stringify(rep));const c=$("itemsBox")?.querySelector(`.itcard[data-i="${k}"] .itrep`);if(c)c.innerHTML=repSummaryHtml(x,k);clearTimeout(window["__rf"+k]);window["__rf"+k]=setTimeout(()=>{refreshFotos(k);refreshSold(k)},400)}})}if(formItems[active].act==="Ilícitas"&&rep?.tipo==="Ilícita")formItems.forEach(x=>{if(x!==formItems[active]&&(+x.cam||1)===(+formItems[active].cam||1)&&x.reparacion?.tipo==="Ilícita"&&(x.act==="Zona sana"||x.act==="0H"))x.reparacion=JSON.parse(JSON.stringify(rep))});refreshZs(active);refreshH0(active);clearTimeout(window.__rfT);window.__rfT=setTimeout(()=>{refreshFotos(active);refreshSold(active)},400)}
 }
 function updateTermHint(){
   const term=$("iPunto").value==="Terminado";
@@ -2871,7 +2873,7 @@ function openForm(r,addAct,actIdx){
   puntoF={act:"__punto",fotos:JSON.parse(JSON.stringify(r?.fotosPunto||{})),anexoMin:r?.anexoMin||"",repsExt:JSON.parse(JSON.stringify(r?.repsExt||[])),camisas:JSON.parse(JSON.stringify(r?.camisas||[]))};$("iNCam").value=String(Math.min(6,(r?.camisas?.length||0)+1));extSel=null;setTimeout(refreshExt,0);fotosQuitadas.clear();
   $("iPunto").value=r?.estadoPunto||(r?"":"En ejecución");
   $("iTerm").value=r?.terminadoEn||"";
-  formItems=r?ordenHoras(r.items.map(({consecutivo,...it})=>({...it}))):[{act:"Zona sana",inspectores:store.get("ultimoInsp")||"",reparacion:defaultRep("Zona sana")}];
+  formItems=r?ordenHoras(r.items.map(({consecutivo,...it})=>it.reparacion?.tipo==="TOR"?{...it,reparacion:{...it.reparacion,fase:faseTor(it.reparacion.fase)}}:{...it})):[{act:"Zona sana",inspectores:store.get("ultimoInsp")||"",reparacion:defaultRep("Zona sana")}];
   active=Math.min(Math.max(0,actIdx||0),formItems.length-1);
   $("form").querySelectorAll("input,select,textarea").forEach(el=>el.disabled=readOnly);
   renderItems();refreshCam();refreshFotos("P");loadRep(formItems[active]?.reparacion);
@@ -3713,7 +3715,7 @@ async function generarReporte(r,modo){
   const primero=r.items[0]||{};const repCam=r.items.find(it=>conTec(it.act)&&it.reparacion?.tipo)?.reparacion;
   const largoTot=(()=>{if(r.tipoReparacion==="Ilícita"||r.items.some(x=>x.act==="Ilícitas"))return null;for(const rp of [repCam,...r.items.map(x=>x.reparacion)].filter(Boolean)){const v=num(rp.longTotal);if(v!=null&&v>0)return Math.round(v*(U2MM[rp.longUnidad||"m"]||1000))}return null})();
   // Matriz1: lo que alimenta todas las hojas
-  Object.entries({AI6:r.consecutivo,T7:r.sistema,X7:r.linea,AH7:r.pk,X8:num(r.diametro),AI8:num(r.nominal)??(r.items.length&&r.items.every(x=>esTN(x.act))?num(r.espesor):null),H9:r.tipoReparacion,AH9:serial(r.fecha),H10:r.base,T10:lugar,H13:largoTot??"-",AF13:num(r.espesor),I14:num(r.diametro),AG14:"API 5L",AI14:r.materialTub,AG15:"API 5L",AI15:r.material,D60:realizoDe(primero)}).forEach(([k,v])=>C("Matriz1",k,v));
+  Object.entries({AI6:r.consecutivo,T7:r.sistema,X7:r.linea,AH7:r.pk,X8:num(r.diametro),AI8:num(r.nominal)??(r.items.length&&r.items.every(x=>esTN(x.act))?num(r.espesor):null),H9:r.tipoReparacion,AH9:serial(r.fecha),H10:r.base,T10:lugar,H13:largoTot??"-",AF13:num(r.espesor),I14:num(r.diametro),AG14:"API 5L",AI14:r.materialTub,AG15:MAT_FAC.includes(r.material)?"ASTM":"API 5L",AI15:MAT_FAC.includes(r.material)?r.material.replace(/^ASTM\s*/,""):r.material,D60:realizoDe(primero)}).forEach(([k,v])=>C("Matriz1",k,v));
   {const pb=perBase(r.base);C("Matriz1","R60",pb?.qc||"",true);C("Matriz1","AD60",pb?.res||"",true)}
   const obsTxt=(it,que,tq,ids)=>{const ds=(it.ind||[]).filter(d=>(!tq||d.tec===tq)&&(!ids||ids.includes(d.j))),rz=ds.filter(d=>d.res==="Rechazo");
   if(ds.length)return`Observaciones: ${que}, en las cuales ${ds.length>1?`se identificaron ${ds.length} indicaciones`:"se identificó 1 indicación"} (${[...new Set(ds.map(d=>d.j))].join(", ")})${rz.length?`; ${rz.length>1?`${rz.length} son causa de rechazo`:"1 es causa de rechazo"} (${[...new Set(rz.map(d=>d.j))].join(", ")})`:`, ${ds.length>1?"aceptables":"aceptable"} bajo el código de construcción API 1104`}; las demás soldaduras se encuentran aceptadas.${obsIt(it)}`;
@@ -3968,7 +3970,10 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const valM=k=>{const v=celdas.Matriz1?.[k];return typeof v==="number"||typeof v==="string"?v:null};
   const ligar=(x,ref,k)=>new RegExp(`<c r="${ref}"`).test(x)?setCelda(x,ref,{f:"Matriz1!"+k,v:valM(k)}):x;
   const nrmId=t=>String(t).toUpperCase().replace(/[\s_-]+/g,"");
-  function normalizarExt(x,nombre){if(indepExt(nombre)){["E6","E7","F8","T7","X7","AH7","AI6","X8","AI8","H10","T10"].forEach(k=>{x=ligar(x,k,k)});return x}
+  // nombres de ISMOCOL (QC y residente) en el pie de firmas: siempre ligados a Matriz1 R60 / AD60, para escribirlos una sola vez
+  const ligarNombres=x=>{for(const m of [...x.matchAll(/<row r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g)]){const rn=+m[1];if(rn<30||!/Nombre/i.test(m[2]))continue;
+      const cs=filaCeldas(x,rn);cs.forEach((q,i)=>{if(!/^Nombre\s*:?$/i.test(q.txt))return;const cn=colN(q.col);if(cn<10)return;const mg=x.match(new RegExp(`<mergeCell ref="${q.ref}:([A-Z]+)${rn}"`)),fin=mg?colN(mg[1]):cn;const v=cs.find(w=>colN(w.col)===fin+1)||cs.slice(i+1).find(w=>colN(w.col)>fin&&colN(w.col)<=fin+6);if(v&&!/^(Fecha|Firma)/i.test(v.txt))x=ligar(x,v.ref,cn>=24?"AD60":"R60")})}return x};
+  function normalizarExt(x,nombre){x=ligarNombres(x);if(indepExt(nombre)){["E6","E7","F8","T7","X7","AH7","AI6","X8","AI8","H10","T10"].forEach(k=>{x=ligar(x,k,k)});return x}
     const c=ordenTipo(nombre),camisa=c>=30&&c<999,ZS=c<30;
     ["E6","E7","F8","T7","X7","AH7","AI6","X8","AI8","H10","T10","H9"].forEach(k=>{x=ligar(x,k,k)});
     // espesor, longitud y material de la parte: se buscan por su rótulo y se ligan a Matriz1
@@ -4023,7 +4028,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         extra["xl/drawings/"+nd]=hx.dib.xml;extra[`xl/drawings/_rels/${nd}.rels`]=dr+"</Relationships>";
         x=x.replace(/<drawing r:id="[^"]+"\s*\/>/,'<drawing r:id="rIdExtD"/>');r2+=`<Relationship Id="rIdExtD" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${nd}"/>`;
         ctAdd.push(`<Override PartName="/xl/drawings/${nd}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`)}
-      if(!hx.cam)x=normalizarExt(x,hx.nombre);
+      x=hx.cam?ligarNombres(x):normalizarExt(x,hx.nombre);
       extra[`xl/worksheets/${nf}.xml`]=x;extra[`xl/worksheets/_rels/${nf}.xml.rels`]=r2+"</Relationships>";
       ctAdd.push(`<Override PartName="/xl/worksheets/${nf}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
       const nr="rIdC"+(++ridN);relsAdd.push(`<Relationship Id="${nr}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/${nf}.xml"/>`);rid[nr]=nf;
@@ -4080,10 +4085,17 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
       nuevos.push(xf);return mapa[i]=lista.length+nuevos.length-1};
     for(const[h,refs]of Object.entries(AJ)){const fn=`xl/worksheets/${hoja[h]}.xml`;let x=nuevas[fn]??(E[fn]?await txt(fn):null);if(x==null)continue;
       const defH=+(x.match(/defaultRowHeight="([\d.]+)"/)||[])[1]||15;
+      // alto de cada página antes de agrandar filas: luego se reduce la escala de impresión para que la hoja no se salga de la página
+      const altoPag=(xx,q)=>{const hs={};for(const m of xx.matchAll(/<row r="(\d+)"([^>]*?)\/?>/g)){const rn=+m[1];if(rn<q.ini||rn>q.fin)continue;hs[rn]=/\shidden="1"/.test(m[2])?0:+((m[2].match(/\sht="([\d.]+)"/)||[])[1]||defH)}let t=0;for(let rn=q.ini;rn<=q.fin;rn++)t+=hs[rn]??defH;return t};
+      let pags=paginas(h);if(!pags.length){const ar=areaDe(h);pags=ar?[{ini:ar.ini,fin:ar.fin}]:[]}const alto0=pags.map(q=>altoPag(x,q));
       for(const[ref,n]of Object.entries(refs)){const re=new RegExp(`<c r="${ref}"([^>]*?)(/?)>`);const m=x.match(re);if(!m)continue;const s0=+((m[1].match(/\ss="(\d+)"/)||[])[1]||0),s1=conWrap(s0);
         const at=/\ss="\d+"/.test(m[1])?m[1].replace(/\ss="\d+"/,` s="${s1}"`):m[1]+` s="${s1}"`;x=x.slice(0,m.index)+`<c r="${ref}"${at}${m[2]}>`+x.slice(m.index+m[0].length);
         const row=ref.match(/\d+/)[0];x=x.replace(new RegExp(`<row r="${row}"([^>]*?)(/?)>`),(m0,a,sl)=>{const h0=+((a.match(/\sht="([\d.]+)"/)||[])[1]||defH),h1=Math.max(h0,Math.round(defH*n*0.95*10)/10);
           return`<row r="${row}"${a.replace(/\s(ht|customHeight)="[^"]*"/g,"")} ht="${h1}" customHeight="1"${sl}>`})}
+      {const rz=Math.min(1,...pags.map((q,k)=>alto0[k]/Math.max(1,altoPag(x,q))));
+        if(rz<0.995){x=x.replace(/<pageSetup\b([^>]*?)\/>/,(m0,a)=>{const sc0=+((a.match(/\sscale="(\d+)"/)||[])[1]||100),sc1=Math.max(10,Math.floor(sc0*rz*0.95));return`<pageSetup${/\sscale="/.test(a)?a.replace(/\sscale="\d+"/,` scale="${sc1}"`):a+` scale="${sc1}"`}/>`});
+          // con la escala menor cada página del formato debe empezar en su propia hoja: saltos manuales en el borde de cada página
+          if(pags.length>1&&!/<rowBreaks/.test(x)){const br=pags.slice(0,-1).map(q=>`<brk id="${q.fin}" max="16383" man="1"/>`).join("");x=x.replace(/(<\/headerFooter>|<drawing |<legacyDrawing |<tableParts|<\/worksheet>)/,m0=>`<rowBreaks count="${pags.length-1}" manualBreakCount="${pags.length-1}">${br}</rowBreaks>`+m0)}}}
       nuevas[fn]=x}
     if(nuevos.length&&xfs){const n0=+((st.match(/<cellXfs[^>]*count="(\d+)"/)||[])[1]||lista.length);st=st.replace(/<cellXfs([^>]*)>([\s\S]*?)<\/cellXfs>/,(m0,a,b)=>`<cellXfs${a.replace(/count="\d+"/,`count="${n0+nuevos.length}"`)}>${b}${nuevos.join("")}</cellXfs>`);nuevas["xl/styles.xml"]=st}}
   for(const[h,ps]of Object.entries(fotos)){const d=hojaDibujo[h];if(!d)continue;const dn="xl/drawings/"+d,rn="xl/drawings/_rels/"+d+".rels";
@@ -4104,6 +4116,10 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
     let orden=tags.map((t,i)=>({t,i,h:nom(t)}));
     const juntos={};for(const[g,ord]of Object.entries(ordenFinal).sort((a,b)=>a[0].localeCompare(b[0],"es",{numeric:true})))(juntos[grupoBase(g)]??=[]).push(...ord);
     for(const ord of Object.values(juntos)){const pos=orden.map((o,k)=>ord.includes(o.h)?k:-1).filter(k=>k>=0).sort((a,b)=>a-b);const objs=ord.map(h=>orden.find(o=>o.h===h));pos.forEach((k,j)=>{orden[k]=objs[j]})}
+    {// varias actividades de la misma hora (p. ej. 0 h a J2 y otra 0 h a J1): cada actividad sale completa (PT, MT, Scan A) antes de la siguiente (#2, #3…)
+      const gr={};orden.forEach((o,k)=>{if(!/^1[3-6]F?\./.test(o.h))return;const g=(/12\s*H|-12/i.test(o.h)?"12":"0")+"|"+((o.h.match(/ C(\d)$/)||[])[1]||"1");(gr[g]??=[]).push(k)});
+      for(const ks of Object.values(gr)){const dup=h=>+((h.match(/ #(\d+)/)||[])[1]||1);if(new Set(ks.map(k=>dup(orden[k].h))).size<2)continue;
+        const objs=ks.map(k=>orden[k]).map((o,j)=>({o,j})).sort((x,y)=>dup(x.o.h)-dup(y.o.h)||x.j-y.j).map(q=>q.o);ks.forEach((k,j)=>orden[k]=objs[j])}}
     orden=orden.filter(o=>!quitar.has(o.h));const nuevo={};orden.forEach((o,k)=>nuevo[o.i]=k);
     let w=wbxM.replace(/<sheets>[\s\S]*?<\/sheets>/,"<sheets>"+orden.map(o=>o.t).join("")+"</sheets>");
     w=w.replace(/<definedName [^>]*localSheetId="(\d+)"[^>]*>[^<]*<\/definedName>/g,(m,id)=>nuevo[+id]==null?"":m.replace(/localSheetId="\d+"/,`localSheetId="${nuevo[+id]}"`));
@@ -4136,13 +4152,16 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
     nuevas["[Content_Types].xml"]=nuevas["[Content_Types].xml"].replace(/<Override PartName="\/xl\/(externalLinks\/[^"]+|calcChain\.xml)"[^>]*\/>/g,"")}
   // Todas las hojas en tamaño CARTA. En las visibles, lo que queda fuera del área de impresión se oculta (filas debajo y columnas a la derecha) y se quitan los saltos de página de más.
   // Así la hoja se imprime bien aunque Excel, otro programa o una copia de la hoja pierdan el área de impresión.
-  {const T_=async n=>nuevas[n]??(E[n]?await txt(n):"");const wbF=await T_("xl/workbook.xml"),wrF=nuevas["xl/_rels/workbook.xml.rels"]??rels;
+  {const matFac=MAT_FAC.includes(r.material)?r.material:"";const T_=async n=>nuevas[n]??(E[n]?await txt(n):"");const wbF=await T_("xl/workbook.xml"),wrF=nuevas["xl/_rels/workbook.xml.rels"]??rels;
     const colN_=l=>[...l].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0);
     for(const [i,m] of [...wbF.matchAll(/<sheet ([^>]*)\/>/g)].entries()){const at=m[1],oculta=/state="(hidden|veryHidden)"/.test(at);
       const pa=(wbF.match(new RegExp(`<definedName name="_xlnm.Print_Area" localSheetId="${i}"[^>]*>([^<]*)</definedName>`))||[])[1];if(!pa)continue;
       const mm=pa.match(/!\$([A-Z]+)\$\d+:\$([A-Z]+)\$(\d+)\s*$/);if(!mm)continue;const cFin=colN_(mm[2]),rFin=+mm[3];
       const rid=(at.match(/r:id="([^"]+)"/)||[])[1],tg=(wrF.match(new RegExp(`<Relationship [^>]*Id="${rid}"[^>]*>`))||[""])[0].match(/Target="([^"]+)"/)?.[1];if(!tg)continue;
       const path=tg.startsWith("/")?tg.slice(1):"xl/"+tg.replace(/^\.?\//,"");let x=await T_(path);if(!x)continue;
+      // weldolet forjado: la norma completa («ASTM A694 F52») va en la casilla ancha del material y la angosta queda vacía (no se sale del margen)
+      if(matFac){const fx=(t,v)=>x=x.replace(new RegExp(`<c r="([A-Z]+\\d+)"([^>]*?)(?:\\s+t="[a-zA-Z]+")?([^>]*)><f>\\+?Matriz1!\\$?${t[0]}\\$?${t[1]}</f>(?:<v>[^<]*</v>)?</c>`,"g"),(m0,ref,a1,a2)=>`<c r="${ref}"${a1}${a2} t="str"><f>${xe(v[0])}</f><v>${xe(v[1])}</v></c>`);
+        fx(["AG","15"],[`Matriz1!AG15&" "&Matriz1!AI15`,matFac]);fx(["AI","15"],[`""`,""])}
       if(!oculta){
       // filas: las que existen debajo del área se ocultan y se agregan ocultas las que falten hasta donde llegan los dibujos
       const filas=[...x.matchAll(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g)];const hay=new Set(filas.map(f=>+f[1]));const ult=Math.max(rFin,...hay);
