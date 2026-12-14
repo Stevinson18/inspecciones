@@ -2185,7 +2185,7 @@ function fotoSlots(it,gr){const cur=(it.fotos||{})[gr.k]||[];
     return{...(f||{}),cap:c,id:f?.id||null}})}
   const n=Math.max(gr.caps.length,cur.length);
   return[...Array(n)].map((_,j)=>({...(cur[j]||{}),cap:cur[j]?.cap??gr.caps[j]??"",id:cur[j]?.id||null}))}
-const LOCAL=!!window.__LOCAL;const APPV="v158";
+const LOCAL=!!window.__LOCAL;const APPV="v159";
 setTimeout(()=>{const t=document.getElementById("today");if(t&&LOCAL)t.insertAdjacentHTML("afterend",`<div class="sub" style="font-size:.72rem;opacity:.7">App ${APPV}</div>`)},0);
 setTimeout(()=>{if(document.getElementById("autoria"))return;const d=document.createElement("div");d.id="autoria";d.style.cssText="text-align:center;font-size:.72rem;opacity:.65;padding:18px 12px 28px";d.textContent=`Control de Inspecciones · © 2026 Pablo Stevinson Díaz Ríos. Todos los derechos reservados. Versión ${APPV}.`;document.body.appendChild(d)},0);
 if(!LOCAL)setTimeout(()=>{const b=document.getElementById("avisoApp");if(b)b.hidden=false},0);
@@ -2242,7 +2242,7 @@ function setFoto(i,k,j,patch){const it=own(i);if(!it)return;it.fotos={...(it.fot
   sl[j]={...sl[j],...patch};
   if(gr.byCap){const viejos=new Set(gr.caps.filter(c=>/ · Lado anillo A\d$/.test(c)).map(c=>c.replace(/ A\d$/,"")));const otros=((it.fotos||{})[k]||[]).filter(x=>x&&!gr.caps.includes(x.cap)&&!viejos.has(x.cap));it.fotos[k]=[...sl,...otros]}else it.fotos[k]=sl;}
 function fotoSub(it,tipoA){const gs=fotoGrupos(it,tipoA).filter(g=>g.min||((it.fotos||{})[g.k]||[]).some(f=>f?.id));if(!gs.length)return"";
-  const NOM={GEN:"Fotos",ZSI:"Imág. ZS",PAUTI:"Imág. PAUT",PAUTX:"Imág. PAUT exist."};const parts=gs.map(g=>{const n=fotoSlots(it,g).filter(f=>f?.id).length;return{t:`${NOM[g.k]||g.k} ${n}${g.min?"/"+g.min:""}`,low:g.min&&n<g.min}});
+  const NOM={GEN:"Fotos",ZSI:"Imág. ZS",PAUTI:"Imág. PAUT",PAUTX:"Imág. PAUT exist."};const parts=gs.map(g=>{let n=fotoSlots(it,g).filter(f=>f?.id).length;if(g.k==="ZSI"&&!n)n=Math.min(g.min||9,(it.fotos?.GEN||[]).filter(f=>f?.id&&f.noStamp).length);return{t:`${NOM[g.k]||g.k} ${n}${g.min?"/"+g.min:""}`,low:g.min&&n<g.min}});
   return`<span class="sub2${parts.some(p=>p.low)?" lowf":""}">📷 ${esc(parts.map(p=>p.t).join(" · "))}</span>`}
 // reduce la foto a 2560 px por el lado mayor (JPEG 88 %): buena resolución para el informe y subida razonable
 async function achicar(file){
@@ -3733,7 +3733,7 @@ async function generarReporte(r,modo){
   const largoTot=(()=>{if(r.tipoReparacion==="Ilícita"||r.items.some(x=>x.act==="Ilícitas"))return null;for(const rp of [repCam,...r.items.map(x=>x.reparacion)].filter(Boolean)){const v=num(rp.longTotal);if(v!=null&&v>0)return Math.round(v*(U2MM[rp.longUnidad||"m"]||1000))}return null})();
   // Matriz1: lo que alimenta todas las hojas
   Object.entries({AI6:r.consecutivo,T7:r.sistema,X7:r.linea,AH7:r.pk,X8:num(r.diametro),AI8:num(r.nominal)??(r.items.length&&r.items.every(x=>esTN(x.act))?num(r.espesor):null),H9:r.tipoReparacion,AH9:serial(r.fecha),H10:r.base,T10:lugar,H13:largoTot??"-",AF13:num(r.espesor),I14:num(r.diametro),AG14:"API 5L",AI14:r.materialTub,AG15:MAT_FAC.includes(r.material)?"ASTM":"API 5L",AI15:MAT_FAC.includes(r.material)?r.material.replace(/^ASTM\s*/,""):r.material,D60:realizoDe(primero)}).forEach(([k,v])=>C("Matriz1",k,v));
-  {const pb=perBase(r.base);C("Matriz1","R60",pb?.qc||"",true);C("Matriz1","AD60",pb?.res||"",true)}
+  {const pb=perBase(r.base);C("Matriz1","R60",pb?.qc||" ",true);C("Matriz1","AD60",pb?.res||" ",true)}
   const obsTxt=(it,que,tq,ids)=>{const ds=(it.ind||[]).filter(d=>(!tq||d.tec===tq)&&(!ids||ids.includes(d.j))),rz=ds.filter(d=>d.res==="Rechazo");
   if(ds.length)return`Observaciones: ${que}, en las cuales ${ds.length>1?`se identificaron ${ds.length} indicaciones`:"se identificó 1 indicación"} (${[...new Set(ds.map(d=>d.j))].join(", ")})${rz.length?`; ${rz.length>1?`${rz.length} son causa de rechazo`:"1 es causa de rechazo"} (${[...new Set(rz.map(d=>d.j))].join(", ")})`:`, ${ds.length>1?"aceptables":"aceptable"} bajo el código de construcción API 1104`}; las demás soldaduras se encuentran aceptadas.${obsIt(it)}`;
   return obsTxt0(it,que)};
@@ -3833,6 +3833,9 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
   const ITS=r.items.flatMap(x=>{const v=exVirt(x);if(!v.length&&!(x.ind||[]).some(EXI))return[x];return[{...x,ind:(x.ind||[]).filter(d=>!EXI(d))},...v]});
   for(let it of ITS){
     const lugarIt=(it.act==="Biseles"||it.act==="MT metal base camisa")&&it.lugarInsp==="Patio"?"patio":"campo";const fot=k=>conMuestra(it,fotoGrupos(it,tipoA).find(g=>g.k===k)||{k,caps:[]}).map(x=>({...x,fi:x.fi||it.inspFecha||r.fecha}));
+    // zona sana con Scan C: si las imágenes del Scan C quedaron en «Otras fotos» (capturas del equipo, sin estampe), se usan como imágenes ZS y no van a las fotos de MT
+    const scZS=it.act==="Zona sana"&&(it.zsTecs||[it.zsTec]).includes("SCANC"),genSC=()=>{if(!scZS)return[];const z=fot("ZSI").filter(f=>f.id).length;if(z)return[];return fot("GEN").filter(f=>f.id&&f.noStamp)};
+    const zsImgs=()=>{const z=fot("ZSI");return z.filter(f=>f.id).length?z:genSC()},genRest=()=>{const u=new Set(genSC().map(f=>f.id));return fot("GEN").filter(f=>f.id&&!u.has(f.id))};
     if(it===bisCas0&&it.act==="Ilícitas")it=bisCas;
     if(it===bisCas){bisUsado=true;// bisel recto de la cascota: reporte propio (hojas de biseles), separado del PT a las soldaduras
       const hs=await tabla(["12.PT-BIS-CAM 3","12.PT-BIS-CAM 4","12.PT-BIS-CAM 5","12.PT-BIS-CAM 1"],filasBisCas(),["A","G","K","O","R","U","Z","AD"],()=>{});const n=nCas(it);
@@ -3931,7 +3934,7 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         for(const g of cam.values())for(let i=0;i<g.length;i+=2)pares.push(g.slice(i,i+2));
         const vent=otras.filter(a=>/VENTEO|DRENAJE/i.test(a)),rest=otras.filter(a=>!/VENTEO|DRENAJE/i.test(a));vent.forEach(a=>pares.push([a]));for(let i=0;i<rest.length;i+=2)pares.push(rest.slice(i,i+2));
         const hs=[base];for(let k=1;k<pares.length;k++)hs.push(await clonarHoja(base,`3.SC-ZS CAM2 (${k+1})`));
-        const imgs=fot("ZSI"),pl=plan(it,"SCANC");
+        const imgs=zsImgs(),pl=plan(it,"SCANC");
         for(let p=0;p<hs.length;p++){const h=hs[p],a=ANCLAS_REP[h];visibles.add(h);const par=pares[p]||[];
           const obsSC=`Observaciones: Se realizó la inspección por ultrasonido Scan C de ${(q=>q.length>1?"las zonas sanas "+q.join(" y "):"la zona sana "+q[0])(par.map(x=>x.replace(/^zona sana\s*/i,"")))} ${desZS(r,it)}${it.novedad?"":", en la cual no se identificaron indicaciones tipo laminación"}.${obsIt(it)}`;
           await cabecera(h,it,obsSC,false,null);C(h,"A50",conFechas(it,obsSC));
@@ -3955,8 +3958,8 @@ const ponEq=(h,mapa,src)=>{if(mapa===EQ_UT)src=utCompleto(src);if(mapa===EQ_MT&&
         const hs=await tabla([hMT],areas.map(a=>[a,"NA",lonZ(a),"-","-","-",resultado(it),"-"]),["A","G","K","O","R","U","Z","AD"],()=>{});
         for(const h of hs){await cabecera(h,it,`Observaciones: Inspección MT fluorescente al metal base de ${areas.length>1?"las zonas sanas":"la zona sana"} (${areas.join(", ")}) ${desZS(r,it)}.${it.novedad?"":" No se identificaron indicaciones relevantes."}${obsIt(it)}`,true,it.reparacion);
           C(h,"H9","Tubería");C(h,"T9","Metal base - zona sana");ponEq(h,EQ_MT,equipo(it,"MT"))}
-        await fotosEn([hMT],fot("MT"),"campo")}
-      const g=fot("GEN");if(g.length)await fotosEn([hMT],g,"campo")}
+        await fotosEn([hMT],[...fot("MT"),...genRest()],"campo")}
+      else{const g=genRest();if(g.length)await fotosEn([hMT],g,"campo")}}
   }
   const anx=(r.fotosPunto?.ANX||[]).filter(x=>x?.id);if(anx.length)await fotosEn(["23. ANEXFOT"],anx,"campo");
   if(modo==="fotos"){// la foto de portada del informe Word va primero, estampada igual que en el Word
